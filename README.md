@@ -130,6 +130,28 @@ npm run format:check  # cek format
 Tes berjalan di jsdom tanpa jaringan: `tests/helpers/app.mjs` meng-inline seluruh CSS/JS dari `index.html`
 lalu mem-boot aplikasi, dengan `fetch` dimock.
 
+## Proxy untuk provider yang menolak CORS/CSRF
+
+Frontend tetap 100% statis; proxy hanya lapisan tambahan supaya browser bisa memakai provider yang menolak
+origin aplikasi (mis. Subgate yang membalas `403` pada preflight `OPTIONS`). `dev-server.py` sudah menyertakan
+proxy opsional:
+
+```bash
+python3 dev-server.py 8080
+# proxy: /proxy/v1 -> https://subgate.web.id/v1 (default upstream)
+```
+
+Di Pengaturan → Provider, isi Base URL dengan alamat proxy dari perangkat yang dipakai:
+
+- di PC yang sama: `http://127.0.0.1:8080/proxy/v1`
+- dari HP di Wi-Fi yang sama: `http://<ip-pc>:8080/proxy/v1` (lihat baris `HP/LAN` saat dev-server start)
+
+API key tetap disimpan di browser dan dikirim sebagai header `Authorization`; proxy hanya meneruskan ke
+upstream tetap (`AIPOCKET_PROXY_TARGET`, default `https://subgate.web.id`), tidak menyimpan/mencatat key atau
+body, dan menambahkan header CORS untuk WebView. Untuk upstream lain, jalankan dengan env tersebut. Proxy ini
+untuk jaringan lokal/tepercaya — jangan diekspos ke internet tanpa autentikasi/rate limit. Kalau frontend
+dihosting statis di tempat lain, siapkan proxy kecil dengan perilaku yang sama di depan provider.
+
 ## Batasan
 
 - Hanya endpoint kompatibel OpenAI (`/chat/completions`, `/images/generations`, `/images/edits`).
@@ -137,8 +159,8 @@ lalu mem-boot aplikasi, dengan `fetch` dimock.
 - Pencarian web butuh Tavily API Key milik pengguna; tanpa itu rapat hanya memakai sumber manual.
 - Karena request dikirim langsung dari browser, provider harus mengizinkan CORS/Origin aplikasi. Server yang
   menolak origin (mis. membalas 403 CSRF saat preflight `OPTIONS`) akan muncul sebagai "Failed to fetch"; pakai
-  provider yang mengizinkan atau pasang proxy di depan provider tersebut. Pesan error rapat sekarang menyertakan
-  URL endpoint dan petunjuk CORS/CSRF.
+  provider yang mengizinkan atau lewatkan lewat proxy `dev-server.py` (`/proxy/v1`, lihat bagian di atas).
+  Pesan error rapat sekarang menyertakan URL endpoint dan petunjuk CORS/CSRF.
 - Pembersihan sitasi bergantung pada kepatuhan model menulis `[S1]`; sitasi yang tidak ada di daftar
   ditandai "tidak dikenal" dan tidak dijadikan tautan.
 - Renderer LaTeX adalah subset ringan, bukan KaTeX/MathJax penuh.

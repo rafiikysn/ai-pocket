@@ -10,14 +10,22 @@ Pakai:  python3 dev-server.py [port]
 """
 import functools
 import io
+import json
 import os
 import socket
 import sys
 import time
+import urllib.error
+import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+# Proxy opsional untuk provider yang menolak CORS/CSRF browser (mis. Subgate).
+# Default upstream tetap https://subgate.web.id; bisa diganti lewat env.
+PROXY_PREFIX = "/proxy"
+UPSTREAM = os.environ.get("AIPOCKET_PROXY_TARGET", "https://subgate.web.id").rstrip("/")
+UPSTREAM_TIMEOUT = float(os.environ.get("AIPOCKET_PROXY_TIMEOUT", "180"))
 
 RELOAD_SNIPPET = b"""
 <script>
@@ -63,7 +71,97 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Pragma", "no-cache")
         super().end_headers()
 
+    def _is_proxy(self):
+        path = self.path.split("?", 1)[0]
+        return path == PROXY_PREFIX or path.startswith(PROXY_PREFIX + "/")
+
+    def _proxy_cors(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "authorization, content-type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+
+    def _proxy(self, method):
+        if not self._is_proxy():
+            self.send_error(404)
+            return
+        path, _, query = self.path.partition("?")
+        suffix = path[len(PROXY_PREFIX) :]
+        if not suffix.startswith("/"):
+            suffix = "/" + suffix
+        target = UPSTREAM + suffix + (("?" + query) if query else "")
+
+        body = None
+        if method in ("POST", "PUT", "PATCH"):
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                length = 0
+            if length > 0:
+                body = self.rfile.read(length)
+
+        headers = {
+            "User-Agent": "AIPocketProxy/1.0",
+            "Accept": self.headers.get("Accept") or "application/json",
+            "Accept-Encoding": "identity",
+        }
+        ctype = self.headers.get("Content-Type")
+        if ctype:
+            headers["Content-Type"] = ctype
+        auth = self.headers.get("Authorization")
+        if auth:
+            headers["Authorization"] = auth
+        # Sengaja tidak meneruskan Origin/Referer/Cookie dan tidak mencatat header/body.
+        req = urllib.request.Request(
+            target,
+            data=body if method in ("POST", "PUT", "PATCH") else None,
+            headers=headers,
+            method=method,
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=UPSTREAM_TIMEOUT) as r:
+                data = r.read()
+                status = r.status
+                resp_ctype = r.headers.get("Content-Type") or "application/json"
+        except urllib.error.HTTPError as e:
+            data = e.read()
+            status = e.code
+            resp_ctype = (e.headers.get("Content-Type") if e.headers else None) or "application/json"
+        except Exception as e:
+            data = json.dumps(
+                {"error": {"message": "Proxy gagal menghubungi upstream: %s" % e, "type": "proxy_error"}}
+            ).encode()
+            status = 502
+            resp_ctype = "application/json"
+
+        self.send_response(status)
+        self.send_header("Content-Type", resp_ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self._proxy_cors()
+        self.end_headers()
+        self.wfile.write(data)
+        sys.stderr.write(
+            "  proxy %s -> %s %s\n" % (method, suffix, status)
+        )
+
+    def do_OPTIONS(self):
+        if self._is_proxy():
+            self.send_response(204)
+            self.send_header("Content-Length", "0")
+            self._proxy_cors()
+            self.end_headers()
+            return
+        self.send_error(501, "Unsupported method (%r)" % self.command)
+
+    def do_POST(self):
+        if self._is_proxy():
+            self._proxy("POST")
+            return
+        self.send_error(404)
+
     def do_GET(self):
+        if self._is_proxy():
+            self._proxy("GET")
+            return
         if self.path.split("?")[0] == "/__mtime":
             body = mtime_stamp().encode()
             self.send_response(200)
@@ -128,6 +226,8 @@ if __name__ == "__main__":
     print("  lokal  : http://127.0.0.1:%d/" % PORT)
     for ip in lan_ips():
         print("  HP/LAN : http://%s:%d/" % (ip, PORT))
+    print("  proxy  : /proxy/v1  ->  %s/v1" % UPSTREAM)
+    print("           Base URL provider lewat proxy: http://<ip-pc>:%d/proxy/v1" % PORT)
     print("  (Ctrl+C untuk stop)")
     sys.stdout.flush()
     try:
