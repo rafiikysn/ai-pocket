@@ -782,6 +782,54 @@ test("rapat: user nimbrung saat rapat berjalan — bubble masuk sebelum agent se
   assert.equal(d.querySelectorAll("#rapatOut .stepcard.verdict").length, 1);
 });
 
+test("rapat: balasan model kosong dicoba ulang, lalu sukses", async () => {
+  let calls = 0;
+  const a = boot({
+    fetch: async () => {
+      calls++;
+      if (calls === 1) {
+        return jsonRes({
+          choices: [{ message: { role: "assistant", content: "   " }, finish_reason: "stop" }],
+        });
+      }
+      return jsonRes({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: [{ type: "text", text: "Jawaban setelah retry" }],
+            },
+          },
+        ],
+      });
+    },
+  });
+  await a.sleep(25);
+  const out = await a.w.eval(
+    'callRapatModel({id:"p",name:"P",baseUrl:"https://contoh.id/v1",apiKey:"k"},"model-uji",[{role:"user",content:"hi"}],null)'
+  );
+  assert.equal(out, "Jawaban setelah retry");
+  assert.equal(calls, 2);
+});
+
+test("rapat: balasan kosong terus-menerus error menyebut finish_reason", async () => {
+  let calls = 0;
+  const a = boot({
+    fetch: async () => {
+      calls++;
+      return jsonRes({
+        choices: [{ message: { role: "assistant", content: "" }, finish_reason: "length" }],
+      });
+    },
+  });
+  await a.sleep(25);
+  const p = a.w.eval(
+    'callRapatModel({id:"p",name:"P",baseUrl:"https://contoh.id/v1",apiKey:"k"},"model-uji",[{role:"user",content:"hi"}],null)'
+  );
+  await assert.rejects(Promise.resolve(p), /Balasan model kosong \(finish_reason: length\)/);
+  assert.equal(calls, 2);
+});
+
 test("rapat: composer memakai placeholder default Tulis pesan", async () => {
   const a = boot({ fetch: async () => jsonRes({}, 404) });
   await a.sleep(20);

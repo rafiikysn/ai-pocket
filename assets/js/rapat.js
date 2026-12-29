@@ -613,37 +613,75 @@ function rapatFetchError(err, url) {
   return raw;
 }
 
+function rapatMessageText(msg) {
+  if (!msg) return "";
+  if (typeof msg.content === "string") return msg.content.trim();
+  if (Array.isArray(msg.content)) {
+    return msg.content
+      .map((part) => {
+        if (typeof part === "string") return part;
+        return part && typeof part.text === "string" ? part.text : "";
+      })
+      .join("")
+      .trim();
+  }
+  return "";
+}
+
+function rapatDelay(ms, signal) {
+  return new Promise((resolve) => {
+    let timer = 0;
+    const done = () => {
+      clearTimeout(timer);
+      if (signal) signal.removeEventListener("abort", done);
+      resolve();
+    };
+    timer = setTimeout(done, ms);
+    if (signal) signal.addEventListener("abort", done, { once: true });
+  });
+}
+
 async function callRapatModel(prov, model, messages, signal) {
   if (!prov) throw new Error("Provider tidak ditemukan");
   if (!prov.baseUrl) throw new Error("Base URL provider " + prov.name + " belum diatur");
   if (!prov.apiKey) throw new Error("API Key provider " + prov.name + " belum diatur");
   const url = endpoint(prov.baseUrl, "/chat/completions");
-  let res;
-  try {
-    res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + prov.apiKey,
-      },
-      body: JSON.stringify({ model: model, messages: messages, stream: false }),
-      signal: signal,
-    });
-  } catch (err) {
-    if (isAbort(err)) throw err;
-    throw new Error(rapatFetchError(err, url));
+  for (let attempt = 0; ; attempt++) {
+    if (signal && signal.aborted) throw abortErr();
+    let res;
+    try {
+      res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + prov.apiKey,
+        },
+        body: JSON.stringify({ model: model, messages: messages, stream: false }),
+        signal: signal,
+      });
+    } catch (err) {
+      if (isAbort(err)) throw err;
+      throw new Error(rapatFetchError(err, url));
+    }
+    if (!res.ok) throw new Error(await readError(res));
+    let j;
+    try {
+      j = await res.json();
+    } catch {
+      throw new Error("Balasan server bukan JSON");
+    }
+    const choice = j && j.choices && j.choices[0];
+    const content = rapatMessageText(choice && choice.message);
+    if (content) return content;
+    const finish =
+      choice && choice.finish_reason ? " (finish_reason: " + choice.finish_reason + ")" : "";
+    if (attempt === 0) {
+      log("rapat", model + " balas kosong" + finish + " — coba ulang", "warn");
+      await rapatDelay(600, signal);
+      continue;
+    }
+    throw new Error("Balasan model kosong" + finish);
   }
-  if (!res.ok) throw new Error(await readError(res));
-  let j;
-  try {
-    j = await res.json();
-  } catch {
-    throw new Error("Balasan server bukan JSON");
-  }
-  const msg = j && j.choices && j.choices[0] && j.choices[0].message;
-  const content = msg && typeof msg.content === "string" ? msg.content.trim() : "";
-  if (!content) throw new Error("Balasan model kosong");
-  return content;
 }
 
 /* ── Render sitasi & sumber ─────────────────────────────── */

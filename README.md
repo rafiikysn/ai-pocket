@@ -201,6 +201,7 @@ _Demo data shown; the application interface is currently in Indonesian. Image ge
 - No streaming yet; responses are awaited in full.
 - Regular chat does not have a Stop button yet (meetings do).
 - Built-in web search depends on a public SearXNG instance and heuristic filtering; quality can vary.
+- A model that returns empty content is retried once; if it stays empty, the error includes the provider's `finish_reason`.
 - LaTeX is a lightweight subset, not a replacement for KaTeX/MathJax.
 - Limits: 50 chat sessions and 20 meetings.
 
