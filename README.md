@@ -39,15 +39,15 @@ python3 dev-server.py        # or: python3 dev-server.py 3000
 
 ## Features
 
-|                             |                                                                                                          |
-| --------------------------- | -------------------------------------------------------------------------------------------------------- |
-| 💬 **Multi-session chat**   | Local history, automatic titles, image and text file attachments                                         |
-| 🧑‍⚖️ **Multi-agent meetings** | 2–5 agents (each with its own provider/model), 1–3 rounds, then a judge decides. You can jump in anytime |
-| 🔗 **Source citations**     | Manual or web sources (Tavily), numbered `[S#]`. Unknown citations are highlighted in red                |
-| 🎨 **Image generation**     | Text-to-image and reference-based editing; PNG/JPEG/WebP. Disabled by default                            |
-| 🧮 **Built-in renderer**    | Markdown, GFM tables, a LaTeX subset, `\ce{...}`, `think` reasoning blocks                               |
-| 🔀 **Multi-provider**       | Up to 20 providers, each with its own key and model list                                                 |
-| 🪵 **Debug log**            | Last 150 entries, with secrets masked                                                                    |
+|                             |                                                                                                                                  |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| 💬 **Multi-session chat**   | Local history, automatic titles, image and text file attachments                                                                 |
+| 🧑‍⚖️ **Multi-agent meetings** | 2–5 agents (each with its own provider/model), 1–3 rounds, then a judge decides. You can jump in anytime                         |
+| 🔗 **Source citations**     | Manual, built-in web search (SearXNG + Wikipedia), or optional Tavily; numbered `[S#]`. Unknown citations are highlighted in red |
+| 🎨 **Image generation**     | Text-to-image and reference-based editing; PNG/JPEG/WebP. Disabled by default                                                    |
+| 🧮 **Built-in renderer**    | Markdown, GFM tables, a LaTeX subset, `\ce{...}`, `think` reasoning blocks                                                       |
+| 🔀 **Multi-provider**       | Up to 20 providers, each with its own key and model list                                                                         |
+| 🪵 **Debug log**            | Last 150 entries, with secrets masked                                                                                            |
 
 One meeting costs **(number of agents × rounds) + 1** model calls. Each follow-up message you send after
 the meeting ends starts another round plus a judge call.
@@ -57,8 +57,9 @@ the meeting ends starts another round plus a judge call.
 ```mermaid
 flowchart LR
     B["Browser<br/>(UI + localStorage)"] -->|"/chat/completions<br/>/images/*"| P["Provider<br/>OpenAI-compatible"]
-    B -.->|optional| T["Tavily Search"]
-    B -.->|if CORS is rejected| X["dev-server.py<br/>/proxy"] -.-> P
+    B -.->|optional Tavily| T["Tavily Search"]
+    B -.->|"if CORS is rejected"| X["dev-server.py<br/>/proxy"] -.-> P
+    B -.->|"built-in search"| S["dev-server.py<br/>/search"] -.-> W["SearXNG<br/>+ Wikipedia fallback"]
 ```
 
 All scripts are _classic scripts_ sharing a single global scope. **The order of `<script defer>` tags in
@@ -99,12 +100,13 @@ All scripts are _classic scripts_ sharing a single global scope. **The order of 
 
 Import the repository, select the **Other** preset, leave Build Command empty, and set the Output
 Directory to `.`. Do not put API keys in environment variables, and do not host a proxy on Vercel (its usage
-policy prohibits it).
+policy prohibits it). Static hosting has no `/search` endpoint, so use manual sources or configure a
+Tavily key.
 
 ### VPS + Caddy (with proxy)
 
 Copy **only** `index.html` and `assets/` into the public folder, let Caddy serve them, and forward only
-`/proxy/*` to `dev-server.py`:
+`/proxy/*` and `/search` to `dev-server.py`:
 
 ```bash
 AIPOCKET_HOST=127.0.0.1 python3 dev-server.py 8080
@@ -113,6 +115,9 @@ AIPOCKET_HOST=127.0.0.1 python3 dev-server.py 8080
 ```caddyfile
 ai.example.com {
     handle /proxy/* {
+        reverse_proxy 127.0.0.1:8080
+    }
+    handle /search {
         reverse_proxy 127.0.0.1:8080
     }
     handle {
@@ -138,11 +143,31 @@ connect to the server). Point the Base URL to `http://<host>:8080/proxy/v1`.
 The proxy forwards the `Authorization` header without storing keys or request bodies. It has **no
 authentication or rate limiting**, so anyone who can reach it can use it as a relay to the upstream.
 
+## Built-in web search
+
+Meetings can search for sources without an API key. The browser calls `/search?q=...`; `dev-server.py`
+queries a SearXNG JSON endpoint (default `https://searxng.world`), filters spam and low-relevance
+results, prefers distinct domains, and falls back to Wikipedia when needed. A Tavily key is optional:
+when set, Tavily is tried first and the built-in search is used if Tavily fails or returns nothing.
+Agents are instructed to check relevance, credibility, and corroboration across sources.
+
+| Environment variable        | Default                 | Purpose                          |
+| --------------------------- | ----------------------- | -------------------------------- |
+| `AIPOCKET_SEARX_URLS`       | `https://searxng.world` | Comma-separated SearXNG bases    |
+| `AIPOCKET_SEARCH_TIMEOUT`   | `8`                     | Search fetch timeout (seconds)   |
+| `AIPOCKET_SEARCH_CACHE_TTL` | `600`                   | In-memory result cache (seconds) |
+
+Search results are heuristic, cached in memory, and depend on a public SearXNG instance; they are not a
+guarantee of truth. The `/search` endpoint has no authentication either, so avoid exposing it if you do
+not want others querying it through your deployment.
+
 ## Privacy & security
 
 - Requests are sent to the active provider (or to each agent's provider during a meeting).
 - When web search is enabled and a Tavily key is set, the meeting topic and question are sent to
-  `api.tavily.com`.
+  `api.tavily.com` (with built-in search as fallback).
+- Without a Tavily key, the meeting topic and question are sent to the configured SearXNG instance and,
+  if needed, the Wikipedia API.
 - API keys are stored **unencrypted** in `localStorage`. Do not use on shared devices.
 - Model output is escaped, image URLs are validated, and external links use `noopener,noreferrer`.
 
@@ -175,6 +200,7 @@ _Demo data shown; the application interface is currently in Indonesian. Image ge
 - Only the `/chat/completions`, `/images/generations`, and `/images/edits` endpoints are supported.
 - No streaming yet; responses are awaited in full.
 - Regular chat does not have a Stop button yet (meetings do).
+- Built-in web search depends on a public SearXNG instance and heuristic filtering; quality can vary.
 - LaTeX is a lightweight subset, not a replacement for KaTeX/MathJax.
 - Limits: 50 chat sessions and 20 meetings.
 

@@ -9,13 +9,17 @@
 Pakai:  python3 dev-server.py [port]
 """
 import functools
+import html
 import io
 import json
 import os
+import re
 import socket
 import sys
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
@@ -28,6 +32,303 @@ BIND_HOST = os.environ.get("AIPOCKET_HOST", "0.0.0.0")
 PROXY_PREFIX = "/proxy"
 UPSTREAM = os.environ.get("AIPOCKET_PROXY_TARGET", "https://subgate.web.id").rstrip("/")
 UPSTREAM_TIMEOUT = float(os.environ.get("AIPOCKET_PROXY_TIMEOUT", "180"))
+# Pencarian sumber web tanpa API key: SearXNG publik + fallback Wikipedia.
+# Bisa diganti lewat env kalau instance publik berubah/limit, mis.
+# AIPOCKET_SEARX_URLS=https://searxng.world,https://instance.lain
+SEARX_URLS = [
+    u.strip().rstrip("/")
+    for u in os.environ.get("AIPOCKET_SEARX_URLS", "https://searxng.world").split(",")
+    if u.strip()
+]
+SEARCH_TIMEOUT = float(os.environ.get("AIPOCKET_SEARCH_TIMEOUT", "8"))
+SEARCH_CACHE_TTL = int(os.environ.get("AIPOCKET_SEARCH_CACHE_TTL", "600"))
+SEARCH_CACHE_MAX = 64
+_SEARCH_CACHE = {}
+_SEARCH_LOCK = threading.Lock()
+
+_WORD_RE = re.compile(r"[a-z0-9]+", re.I)
+_STOPWORDS = set(
+    (
+        "yang dan di ke dari untuk pada dalam dengan atau agar tidak bukan ini itu "
+        "adalah apa bagaimana kenapa kapan siapa suruh boleh harus saja saja juga "
+        "the a an and or of to in for on with is are be by as at from how should what "
+        "when where who why can could would will do does did have has had about into "
+        "before after than then against between"
+    ).split()
+)
+_SPAM_RE = re.compile(
+    r"\b(?:judi|slot|gacor|togel|maxwin|pelangi4d|pinjol|pinjaman online|casino|kasino|betting|taruhan|parlay)\b",
+    re.I,
+)
+_SHOP_QUERY_RE = re.compile(
+    r"\b(harga|price|beli|buy|murah|diskon|promo|cashback|review|spesifikasi)\b", re.I
+)
+_SHOP_TITLE_RE = re.compile(
+    r"\b(?:daftar harga|harga\s+\w+|spesifikasi dan harga|review harga|promo|cashback)\b",
+    re.I,
+)
+_LOW_DOMAINS = (
+    "youtube.com",
+    "youtu.be",
+    "tiktok.com",
+    "instagram.com",
+    "facebook.com",
+    "linkedin.com",
+    "x.com",
+    "twitter.com",
+    "threads.net",
+    "t.me",
+    "quora.com",
+    "slideshare.net",
+    "scribd.com",
+)
+_TRUST_DOMAINS = (
+    "wikipedia.org",
+    "wikimedia.org",
+    "arxiv.org",
+    "nature.com",
+    "science.org",
+    "reuters.com",
+    "apnews.com",
+    "bbc.com",
+    "bbc.co.uk",
+    "theguardian.com",
+    "nytimes.com",
+    "wsj.com",
+    "bloomberg.com",
+    "kompas.com",
+    "tempo.co",
+    "antaranews.com",
+    "cnnindonesia.com",
+    "cnbcindonesia.com",
+    "openrouter.ai",
+    "tailscale.com",
+)
+_TRUST_SUFFIXES = (".gov", ".go.id", ".edu", ".ac.id", ".mil", ".int", ".europa.eu", ".un.org")
+
+
+def _clean_text(s):
+    text = html.unescape(re.sub(r"<[^>]+>", " ", str(s or "")))
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _query_tokens(text):
+    return [
+        t
+        for t in _WORD_RE.findall((text or "").lower())
+        if len(t) >= 3 and t not in _STOPWORDS
+    ][:12]
+
+
+def _host_of(url):
+    try:
+        host = urllib.parse.urlparse(url).netloc.lower().split("@")[-1].split(":")[0]
+        return host[4:] if host.startswith("www.") else host
+    except Exception:
+        return ""
+
+
+def _domain_match(host, domain):
+    return host == domain or host.endswith("." + domain)
+
+
+def _filter_sources(raw, query):
+    qtokens = _query_tokens(query)
+    qtokens_set = set(qtokens)
+    shop_query = bool(_SHOP_QUERY_RE.search((query or "").lower()))
+    seen = set()
+    out = []
+    min_hits = 2 if len(qtokens_set) >= 3 else 1
+    for rank, r in enumerate(raw):
+        if not isinstance(r, dict):
+            continue
+        url = str(r.get("url") or "").strip()
+        title = _clean_text(r.get("title"))[:160]
+        snippet = _clean_text(r.get("content") or r.get("snippet") or "")[:700]
+        if not re.match(r"^https?://", url, re.I) or len(title) < 3 or len(snippet) < 50:
+            continue
+        host = _host_of(url)
+        blob = (title + " " + snippet + " " + url).lower()
+        if _SPAM_RE.search(blob) or host.startswith("pinterest."):
+            continue
+        if any(_domain_match(host, d) for d in _LOW_DOMAINS):
+            continue
+        if not shop_query and _SHOP_TITLE_RE.search(title):
+            continue
+        hits = sum(1 for t in qtokens_set if t in blob)
+        rel = (hits / len(qtokens_set)) if qtokens_set else 0.5
+        if qtokens_set and hits < min_hits:
+            continue
+        trust = 0
+        if host.endswith(_TRUST_SUFFIXES) or any(_domain_match(host, d) for d in _TRUST_DOMAINS):
+            trust += 3
+        if host.endswith((".blogspot.com", ".wordpress.com")):
+            trust -= 1
+        score = rel * 8 + trust + min(len(snippet), 500) / 250.0 + max(0.0, 3.0 - rank * 0.25)
+        norm = url.rstrip("/").lower()
+        if norm in seen:
+            continue
+        seen.add(norm)
+        out.append(
+            {
+                "title": title,
+                "url": url,
+                "snippet": snippet,
+                "_host": host,
+                "_score": score,
+                "_trust": trust,
+                "_rel": rel,
+            }
+        )
+    return out
+
+
+def _has_strong_sources(cands):
+    strong = sum(1 for c in cands if c.get("_trust", 0) >= 3 or c.get("_rel", 0) >= 0.6)
+    return strong >= 2
+
+
+def _pick_sources(cands, limit=5):
+    """Utamakan sumber berbeda domain supaya klaim bisa saling diperiksa."""
+    cands = sorted(cands, key=lambda x: x["_score"], reverse=True)
+    picked, count, seen = [], {}, set()
+    for c in cands:
+        if len(picked) >= limit:
+            break
+        host = c["_host"]
+        if host not in count:
+            picked.append(c)
+            count[host] = 1
+            seen.add(c["url"].rstrip("/").lower())
+    if len(picked) < limit:
+        for c in cands:
+            key = c["url"].rstrip("/").lower()
+            if key in seen or count.get(c["_host"], 0) >= 2:
+                continue
+            picked.append(c)
+            count[c["_host"]] = count.get(c["_host"], 0) + 1
+            seen.add(key)
+            if len(picked) >= limit:
+                break
+    return [
+        {"title": c["title"], "url": c["url"], "snippet": c["snippet"]}
+        for c in picked[:limit]
+    ]
+
+
+def _http_json(url):
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "AIPocketSearch/1.0 (personal; no API key)",
+            "Accept": "application/json",
+            "Accept-Encoding": "identity",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=SEARCH_TIMEOUT) as r:
+        return json.loads(r.read().decode("utf-8", "replace"))
+
+
+def _fetch_searx(query):
+    raw = []
+    for base in SEARX_URLS:
+        url = base + "/search?" + urllib.parse.urlencode({"q": query, "format": "json"})
+        try:
+            data = _http_json(url)
+        except Exception as e:
+            sys.stderr.write("  search: SearXNG gagal (%s): %s\n" % (base, e))
+            continue
+        items = data.get("results") if isinstance(data, dict) else None
+        if isinstance(items, list):
+            raw.extend(items)
+            if raw:
+                break
+    return raw
+
+
+def _fetch_wikipedia(query):
+    raw = []
+    for lang in ("en", "id"):
+        url = "https://%s.wikipedia.org/w/api.php?%s" % (
+            lang,
+            urllib.parse.urlencode(
+                {
+                    "action": "query",
+                    "list": "search",
+                    "srsearch": query,
+                    "format": "json",
+                    "origin": "*",
+                    "srlimit": "3",
+                }
+            ),
+        )
+        try:
+            data = _http_json(url)
+        except Exception as e:
+            sys.stderr.write("  search: Wikipedia %s gagal: %s\n" % (lang, e))
+            continue
+        for it in ((data.get("query") or {}).get("search") or []):
+            title = _clean_text(it.get("title"))
+            snippet = _clean_text(it.get("snippet"))
+            if not title or not snippet:
+                continue
+            raw.append(
+                {
+                    "title": title,
+                    "url": "https://%s.wikipedia.org/wiki/%s"
+                    % (lang, urllib.parse.quote(title.replace(" ", "_"))),
+                    "content": snippet,
+                }
+            )
+    return raw
+
+
+def search_web(query):
+    """Cari + filter sumber relevan/kredibel, tanpa API key."""
+    q = re.sub(r"\s+", " ", str(query or "")).strip()[:380]
+    if not q:
+        return {"query": "", "provider": "none", "results": []}
+    now = time.time()
+    with _SEARCH_LOCK:
+        hit = _SEARCH_CACHE.get(q.lower())
+        if hit and (now - hit[0]) < SEARCH_CACHE_TTL:
+            return hit[1]
+        if len(_SEARCH_CACHE) >= SEARCH_CACHE_MAX:
+            for k in [k for k, v in _SEARCH_CACHE.items() if now - v[0] >= SEARCH_CACHE_TTL]:
+                _SEARCH_CACHE.pop(k, None)
+            if len(_SEARCH_CACHE) >= SEARCH_CACHE_MAX:
+                _SEARCH_CACHE.clear()
+
+    providers = []
+    raw = _fetch_searx(q)
+    if raw:
+        providers.append("searxng")
+    cands = _filter_sources(raw, q)
+    picked = _pick_sources(cands)
+
+    refined = " ".join(_query_tokens(q)[:8])
+    if (len(picked) < 3 or not _has_strong_sources(cands)) and refined and refined.lower() != q.lower():
+        raw2 = _fetch_searx(refined)
+        if raw2:
+            raw = raw + raw2
+            cands = _filter_sources(raw, q)
+            picked = _pick_sources(cands)
+
+    if len(picked) < 3:
+        wiki = _fetch_wikipedia(refined or q)
+        if wiki:
+            providers.append("wikipedia")
+            picked = _pick_sources(cands + _filter_sources(wiki, q))
+
+    out = {
+        "query": q,
+        "provider": "+".join(dict.fromkeys(providers)) or "none",
+        "results": picked,
+    }
+    with _SEARCH_LOCK:
+        _SEARCH_CACHE[q.lower()] = (now, out)
+    return out
+
 
 RELOAD_SNIPPET = b"""
 <script>
@@ -160,11 +461,42 @@ class Handler(SimpleHTTPRequestHandler):
             return
         self.send_error(404)
 
+    def _search(self):
+        query = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q", [""])[0]
+        try:
+            result = search_web(query)
+        except Exception as e:
+            data = json.dumps(
+                {"error": {"message": "Pencarian gagal: %s" % e, "type": "search_error"}},
+                ensure_ascii=False,
+            ).encode()
+            self.send_response(502)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            sys.stderr.write("  search %r -> 502\n" % query[:80])
+            return
+        data = json.dumps(result, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+        sys.stderr.write(
+            "  search %r -> %d hasil (%s)\n"
+            % (query[:80], len(result["results"]), result["provider"])
+        )
+
     def do_GET(self):
+        path = self.path.split("?")[0]
+        if path == "/search":
+            self._search()
+            return
         if self._is_proxy():
             self._proxy("GET")
             return
-        if self.path.split("?")[0] == "/__mtime":
+        if path == "/__mtime":
             body = mtime_stamp().encode()
             self.send_response(200)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
@@ -230,6 +562,7 @@ if __name__ == "__main__":
         print("  HP/LAN : http://%s:%d/" % (ip, PORT))
     print("  proxy  : /proxy/v1  ->  %s/v1" % UPSTREAM)
     print("           Base URL provider lewat proxy: http://<ip-pc>:%d/proxy/v1" % PORT)
+    print("  search : /search?q=... -> %s (+ Wikipedia fallback)" % ", ".join(SEARX_URLS))
     print("  (Ctrl+C untuk stop)")
     sys.stdout.flush()
     try:

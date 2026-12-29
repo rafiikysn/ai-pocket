@@ -289,6 +289,66 @@ test("rapat: cari sumber web → debat non-streaming → sitasi dicek → juri �
   assert.equal($("#rapatPickLabel").textContent, "Bentuk telur");
 });
 
+test("rapat: tanpa Tavily key pakai /search server + aturan cek kredibilitas", async () => {
+  const reqs = [];
+  const fetchMock = async (url, init) => {
+    const u = String(url);
+    const body = init && init.body ? JSON.parse(init.body) : {};
+    reqs.push({ url: u, body });
+    if (u.startsWith("/search?q=")) {
+      return jsonRes({
+        provider: "searxng",
+        results: [
+          {
+            title: "Server Source",
+            url: "https://contoh.id/server",
+            snippet: "Cuplikan sumber dari pencarian server.",
+          },
+          {
+            title: "Second Source",
+            url: "https://contoh.id/dua",
+            snippet: "Cuplikan kedua untuk pembanding.",
+          },
+        ],
+      });
+    }
+    const sys = (body.messages && body.messages[0] && body.messages[0].content) || "";
+    if (/JURI/.test(sys)) {
+      return jsonRes({
+        choices: [{ message: { role: "assistant", content: "## Keputusan\nSetuju [S1]." } }],
+      });
+    }
+    return jsonRes({
+      choices: [{ message: { role: "assistant", content: "Argumen [S1].\nSumber dipakai: [S1]" } }],
+    });
+  };
+  const a = boot({ fetch: fetchMock });
+  await a.sleep(25);
+  const { $, d, click, setVal, w } = a;
+  click('nav button[data-tab="rapat"]');
+  setVal("#rapatTopic", "Topik server");
+  setVal("#rapatQuestion", "Apa isi sumbernya?");
+  setVal("#rapatAgents", "2");
+  setVal("#rapatRounds", "1");
+  click("#btnRapatStart");
+  assert.equal(await waitFor(a, "rapatRunning === false"), true, "rapat harus selesai");
+  await a.sleep(20);
+
+  const searches = reqs.filter((r) => r.url.startsWith("/search?q="));
+  assert.equal(searches.length, 1);
+  assert.match(decodeURIComponent(searches[0].url), /Topik server/);
+  assert.match(decodeURIComponent(searches[0].url), /Apa isi sumbernya/);
+  assert.equal(reqs.filter((r) => r.url.includes("tavily")).length, 0);
+  const agentReq = reqs.find(
+    (r) => r.url.endsWith("/chat/completions") && !/JURI/.test(r.body.messages[0].content)
+  );
+  assert.match(agentReq.body.messages[0].content, /relevansi dan kredibilitas/);
+  assert.match(agentReq.body.messages[1].content, /\[S1\] Server Source/);
+  assert.equal(w.eval("rapats[0].sources.length"), 2);
+  assert.equal(w.eval("rapats[0].sources[0].kind"), "web");
+  assert.equal(d.querySelectorAll("#rapatSources .srcitem").length, 2);
+});
+
 test("rapat: sumber manual saja, tanpa Tavily, tombol Stop menghentikan dan membersihkan kartu pending", async () => {
   const reqs = [];
   let hang = true;
@@ -360,6 +420,7 @@ test("rapat: satu agent gagal tetap lanjut, error ditampilkan, juri tetap menyim
   let agentCall = 0;
   const fetchMock = async (url, init) => {
     const u = String(url);
+    if (u.includes("/search")) return jsonRes({ results: [] });
     const body = JSON.parse(init.body);
     if (u.includes("tavily")) return jsonRes({ results: [] });
     if (/JURI/.test(body.messages[0].content)) {
@@ -406,6 +467,7 @@ test("rapat: fetch gagal jaringan menampilkan pesan CORS/CSRF + URL, bukan 'Fail
   let aborted = false;
   const a = boot({
     fetch: (url, init) => {
+      if (String(url).includes("/search")) return Promise.resolve(jsonRes({ results: [] }));
       if (String(url).includes("tavily")) return Promise.resolve(jsonRes({ results: [] }));
       return Promise.reject(new TypeError("Failed to fetch"));
     },
@@ -432,6 +494,7 @@ test("rapat: fetch gagal jaringan menampilkan pesan CORS/CSRF + URL, bukan 'Fail
 
 test("manajemen sesi rapat: daftar drawer, pindah, ganti nama, hapus, rapat baru", async () => {
   const fetchMock = async (url, init) => {
+    if (String(url).includes("/search")) return jsonRes({ results: [] });
     const body = JSON.parse(init.body);
     const isJudge = /JURI/.test(body.messages[0].content);
     return jsonRes({
