@@ -108,7 +108,7 @@ main {
 .send svg {
   width: 20px;
   height: 20px;
-  fill: #fff;
+  fill: var(--on-acc);
 }
 
 /* ── nav ── */
@@ -156,16 +156,16 @@ nav button.on {
   border-radius: 12px;
   font-size: 13px;
   line-height: 1.4;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px var(--shadow);
   overflow-wrap: anywhere;
 }
 #toast .t.err {
-  background: #3a1d21;
+  background: var(--toast-err-bg);
   border: 1px solid var(--err);
-  color: #ffc9c9;
+  color: var(--toast-err-txt);
 }
 #toast .t.ok {
-  background: #16322a;
+  background: var(--toast-ok-bg);
   border: 1px solid var(--ok);
-  color: #c6f3de;
+  color: var(--toast-ok-txt);
 }

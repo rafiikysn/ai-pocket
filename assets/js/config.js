@@ -14,6 +14,7 @@ const MAX_PROVIDERS = 20;
 
 /* Pengaturan global (bukan per-provider) */
 const DEFAULTS = {
+  theme: "auto",
   system: "",
   imgEditMode: "auto",
   imgEnabled: false,
@@ -131,6 +132,10 @@ let cfg = Object.assign({}, DEFAULTS, loadJSON(CFG_KEY, {}));
       delete cfg[k];
       migrated = true;
     }
+  }
+  if (!THEME_VALUES.includes(cfg.theme)) {
+    cfg.theme = "auto";
+    migrated = true;
   }
   if (!["auto", "gen", "edit"].includes(cfg.imgEditMode)) cfg.imgEditMode = "auto";
   cfg.imgEnabled = cfg.imgEnabled === true;

@@ -33,7 +33,7 @@ function renderRef() {
   im.src = refImg.dataUrl;
   im.alt = refImg.name;
   im.style.cssText =
-    "width:100%;max-height:260px;object-fit:contain;border-radius:12px;margin-top:10px;display:block;background:#000";
+    "width:100%;max-height:260px;object-fit:contain;border-radius:12px;margin-top:10px;display:block;background:var(--img-bg)";
   prev.appendChild(im);
   const rm = el("button", "btn ghost", "Hapus gambar referensi");
   rm.style.marginTop = "8px";

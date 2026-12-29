@@ -1,4 +1,5 @@
 :root {
+  color-scheme: dark;
   --bg: #0f1115;
   --bg2: #161a21;
   --card: #1c2129;
@@ -10,8 +11,82 @@
   --ok: #35c07f;
   --err: #ff5d5d;
   --user: #2b4a86;
+  --user-txt: #ffffff;
   --ai: #1b2029;
+  --head: #ffffff;
+  --muted: #cfd6e2;
+  --on-acc: #ffffff;
+  --btn-acc: #2f6fe0;
+  --btn-acc2: #2458b8;
+  --code-bg: #0b0e13;
+  --code-hd: #10141b;
+  --link: #8ab4ff;
+  --quote-bg: rgba(79, 140, 255, 0.08);
+  --quote-txt: #c7d0de;
+  --th-bg: #232a36;
+  --th-txt: #ffffff;
+  --think-bg: #12161d;
+  --think-txt: #b7c0cf;
+  --img-bg: #000000;
+  --img-border: rgba(255, 255, 255, 0.12);
+  --spinner-track: rgba(255, 255, 255, 0.35);
+  --spinner-head: #ffffff;
+  --mask: rgba(0, 0, 0, 0.6);
+  --mask2: rgba(0, 0, 0, 0.55);
+  --shadow: rgba(0, 0, 0, 0.45);
+  --panel-shadow: rgba(0, 0, 0, 0.4);
+  --att-x-bg: rgba(0, 0, 0, 0.72);
+  --switch-knob: #ffffff;
+  --toast-err-bg: #3a1d21;
+  --toast-err-txt: #ffc9c9;
+  --toast-ok-bg: #16322a;
+  --toast-ok-txt: #c6f3de;
   --sa-b: env(safe-area-inset-bottom, 0px);
+}
+/* Tema terang: aktif kalau <html data-theme="light"> (diatur theme.js dari cfg.theme). */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f4f6fb;
+  --bg2: #ffffff;
+  --card: #ffffff;
+  --line: #d5ddea;
+  --txt: #151a24;
+  --mut: #5a6579;
+  --acc: #2563eb;
+  --acc2: #1d4ed8;
+  --ok: #0e8a56;
+  --err: #d92d2d;
+  --user: #2563eb;
+  --user-txt: #ffffff;
+  --ai: #ffffff;
+  --head: #0d1420;
+  --muted: #3f4a5c;
+  --on-acc: #ffffff;
+  --btn-acc: #2563eb;
+  --btn-acc2: #1d4ed8;
+  --code-bg: #eef2f8;
+  --code-hd: #e4eaf4;
+  --link: #1d4ed8;
+  --quote-bg: rgba(37, 99, 235, 0.07);
+  --quote-txt: #2f3a4d;
+  --th-bg: #e4eaf4;
+  --th-txt: #0d1420;
+  --think-bg: #eef2f8;
+  --think-txt: #3f4a5c;
+  --img-bg: #e7ecf4;
+  --img-border: rgba(13, 20, 32, 0.14);
+  --spinner-track: rgba(13, 20, 32, 0.2);
+  --spinner-head: #0d1420;
+  --mask: rgba(13, 20, 32, 0.42);
+  --mask2: rgba(13, 20, 32, 0.35);
+  --shadow: rgba(13, 20, 32, 0.18);
+  --panel-shadow: rgba(13, 20, 32, 0.2);
+  --att-x-bg: rgba(13, 20, 32, 0.75);
+  --switch-knob: #ffffff;
+  --toast-err-bg: #fdecec;
+  --toast-err-txt: #8f1d1d;
+  --toast-ok-bg: #e6f7ee;
+  --toast-ok-txt: #0a5a38;
 }
 * {
   box-sizing: border-box;
@@ -75,4 +150,10 @@ select {
     5px 5px;
   background-repeat: no-repeat;
   padding-right: 34px;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--mut);
+  opacity: 1;
 }

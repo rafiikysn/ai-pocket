@@ -19,6 +19,8 @@ mengirim key ke mana pun selain endpoint yang diisi pengguna sendiri.
 - **Bikin Gambar** — text-to-image & edit/referensi gambar, ukuran preset + custom (`64–4096` px per sisi),
   format output PNG/JPEG/WebP, fallback konversi saat download.
 - **Lampiran chat** — gambar & file teks (dipotong otomatis), draft tetap ada saat pindah sesi.
+- **Tema Auto / Gelap / Terang** — Auto mengikuti pengaturan gelap-terang HP secara langsung; pilihan
+  tersimpan dan dipasang sebelum halaman dilukis (tanpa kedipan tema).
 - **Banyak provider** — simpan beberapa Base URL + API key sekaligus (mis. OpenAI, OpenRouter, server lokal).
   Tiap provider punya nama, Base URL, API key, daftar model chat & gambar, dan pilihan model sendiri; ganti
   provider aktif lewat dropdown di Pengaturan. Permintaan selalu dikirim ke provider aktif saja.
@@ -39,6 +41,7 @@ mengirim key ke mana pun selain endpoint yang diisi pengguna sendiri.
 │   │   ├── math.css            # tampilan rumus (pecahan, matriks, aksen, ...)
 │   │   └── components.css      # tab gambar, settings sheet, drawer, sheet aksi, lampiran
 │   └── js/                     # script klasik, dimuat berurutan (defer) — urutan = dependensi
+│       ├── theme.js            # Auto/Gelap/Terang, dipasang di <head> sebelum render
 │       ├── config.js           # konstanta, daftar provider, state (cfg/sessions), localStorage
 │       ├── dom.js              # helper DOM ($, el, toast, esc)
 │       ├── log.js              # log debug, masking rahasia, util URL/error

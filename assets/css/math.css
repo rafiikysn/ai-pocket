@@ -106,7 +106,7 @@
   text-align: center;
   margin: 10px 0;
   padding: 8px 6px;
-  background: #0b0e13;
+  background: var(--code-bg);
   border: 1px solid var(--line);
   border-radius: 10px;
   font-size: 16px;
@@ -119,7 +119,7 @@
   margin: 6px 0 8px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  background: #12161d;
+  background: var(--think-bg);
   padding: 4px 10px;
 }
 .bubble details.think > summary {
@@ -134,7 +134,7 @@
 }
 .bubble details.think .mdp {
   font-size: 13px;
-  color: #b7c0cf;
+  color: var(--think-txt);
 }
 .copybtn {
   margin-top: 8px;

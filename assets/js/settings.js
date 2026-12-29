@@ -100,8 +100,40 @@ function renderChipList(container, arr, kind) {
   });
 }
 
+/* ── Tema: Auto / Gelap / Terang (langsung berlaku & tersimpan) ── */
+function renderThemeSeg() {
+  const cur = THEME_VALUES.includes(cfg.theme) ? cfg.theme : "auto";
+  document.querySelectorAll("#themeSeg button").forEach((b) => {
+    const on = b.dataset.themeChoice === cur;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  const actual = resolveTheme(cur);
+  $("#themeHint").textContent =
+    cur === "auto"
+      ? "Auto mengikuti pengaturan gelap/terang HP — sekarang: " +
+        (actual === "light" ? "terang" : "gelap") +
+        "."
+      : "Tema " + THEME_LABEL[cur] + " dipakai di semua tab (langsung tersimpan).";
+}
+
+function setTheme(pref) {
+  const next = THEME_VALUES.includes(pref) ? pref : "auto";
+  cfg.theme = next;
+  saveCfg();
+  const actual = applyTheme(next);
+  renderThemeSeg();
+  log("cfg", "Tema: " + THEME_LABEL[next] + " (aktif: " + actual + ")");
+  toast("Tema " + THEME_LABEL[next] + " diterapkan.", "ok");
+}
+
+document
+  .querySelectorAll("#themeSeg button")
+  .forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.themeChoice)));
+
 function openSettings() {
   provBackup = JSON.stringify({ providers: cfg.providers, curProvider: cfg.curProvider });
+  renderThemeSeg();
   $("#setSys").value = cfg.system;
   $("#setImgMode").value = cfg.imgEditMode;
   $("#setImgEnabled").checked = cfg.imgEnabled;
