@@ -1,9 +1,10 @@
 "use strict";
 
 /* ════════════════════════════════════════════════════════════
-   SETTINGS
+   SETTINGS — multi provider (Base URL + API key + model per provider)
    ════════════════════════════════════════════════════════════ */
 const sheet = $("#sheet");
+let provBackup = null; // snapshot provider saat sheet dibuka, dipakai kalau ditutup tanpa Simpan
 
 function fillSelect(sel, arr, cur) {
   sel.innerHTML = "";
@@ -16,10 +17,11 @@ function fillSelect(sel, arr, cur) {
 }
 
 function refreshModelSelects() {
-  fillSelect($("#chatModel"), cfg.chatModels, cfg.curChat);
-  fillSelect($("#imgModel"), cfg.imgModels, cfg.curImg);
-  cfg.curChat = $("#chatModel").value;
-  cfg.curImg = $("#imgModel").value;
+  const p = activeProvider();
+  fillSelect($("#chatModel"), p.chatModels, p.curChat);
+  fillSelect($("#imgModel"), p.imgModels, p.curImg);
+  p.curChat = $("#chatModel").value;
+  p.curImg = $("#imgModel").value;
 }
 
 function updateEndpointPreview() {
@@ -28,6 +30,45 @@ function updateEndpointPreview() {
     ? "→ POST " + b + "/chat/completions\n→ POST " + b + "/images/generations"
     : "Endpoint: —";
   $("#epPreview").style.whiteSpace = "pre-line";
+}
+
+/* ── Pilih / tambah / hapus provider ───────────────────────── */
+function renderProviderSelect() {
+  const sel = $("#setProv");
+  sel.innerHTML = "";
+  cfg.providers.forEach((p) => {
+    const o = el("option", null, p.name + (p.apiKey ? "" : " · key kosong"));
+    o.value = p.id;
+    sel.appendChild(o);
+  });
+  sel.value = cfg.curProvider;
+  const del = $("#btnProvDel");
+  del.disabled = cfg.providers.length <= 1;
+  del.title = del.disabled ? "Minimal satu provider" : "Hapus provider ini";
+  $("#provHint").textContent =
+    cfg.providers.length +
+    " provider tersimpan. Tiap provider punya Base URL, API Key, dan daftar model sendiri.";
+}
+
+/* Simpan isi form ke objek provider yang sedang dipilih (in-memory; disk hanya saat Simpan). */
+function commitProviderForm() {
+  const p = activeProvider();
+  p.name = ($("#setProvName").value.trim() || p.name || "Provider").slice(0, 40);
+  p.baseUrl = $("#setBase").value.trim();
+  p.apiKey = $("#setKey").value.trim();
+  renderProviderSelect();
+}
+
+function fillProviderForm() {
+  const p = activeProvider();
+  renderProviderSelect();
+  $("#setProvName").value = p.name;
+  $("#setBase").value = p.baseUrl;
+  $("#setKey").value = p.apiKey;
+  $("#setKey").type = "password";
+  updateEndpointPreview();
+  renderChipList($("#chatModelList"), p.chatModels, "chat");
+  renderChipList($("#imgModelList"), p.imgModels, "img");
 }
 
 function renderChipList(container, arr, kind) {
@@ -48,9 +89,9 @@ function renderChipList(container, arr, kind) {
         return;
       }
       arr.splice(i, 1);
-      if (kind === "chat" && cfg.curChat === name) cfg.curChat = arr[0];
-      if (kind === "img" && cfg.curImg === name) cfg.curImg = arr[0];
-      saveCfg();
+      const p = activeProvider();
+      if (kind === "chat" && p.curChat === name) p.curChat = arr[0];
+      if (kind === "img" && p.curImg === name) p.curImg = arr[0];
       refreshModelSelects();
       renderChipList(container, arr, kind);
     });
@@ -60,8 +101,7 @@ function renderChipList(container, arr, kind) {
 }
 
 function openSettings() {
-  $("#setBase").value = cfg.baseUrl;
-  $("#setKey").value = cfg.apiKey;
+  provBackup = JSON.stringify({ providers: cfg.providers, curProvider: cfg.curProvider });
   $("#setSys").value = cfg.system;
   $("#setImgMode").value = cfg.imgEditMode;
   $("#setImgEnabled").checked = cfg.imgEnabled;
@@ -69,15 +109,21 @@ function openSettings() {
   $("#imgFlagHint").textContent = cfg.imgEnabled
     ? "Tab Bikin Gambar aktif di navigasi bawah."
     : "Tab Bikin Gambar sedang tersembunyi.";
-  $("#setKey").type = "password";
-  updateEndpointPreview();
-  renderChipList($("#chatModelList"), cfg.chatModels, "chat");
-  renderChipList($("#imgModelList"), cfg.imgModels, "img");
+  fillProviderForm();
   applyCfgToImgOpts();
   renderLogs();
   sheet.classList.add("on");
 }
-function closeSettings() {
+
+/* Tutup tanpa Simpan → kembalikan provider ke kondisi saat sheet dibuka. */
+function closeSettings(discard) {
+  if (discard && provBackup) {
+    const b = JSON.parse(provBackup);
+    cfg.providers = b.providers;
+    cfg.curProvider = b.curProvider;
+    refreshModelSelects();
+  }
+  if (discard) provBackup = null;
   sheet.classList.remove("on");
 }
 
@@ -86,9 +132,47 @@ document.addEventListener("click", (e) => {
   const c = e.target.closest && e.target.closest("[data-close]");
   if (!c) return;
   const box = c.closest(".sheet, .drawer, .acts");
-  if (box) box.classList.remove("on");
+  if (!box) return;
+  if (box === sheet) closeSettings(true);
+  else box.classList.remove("on");
 });
 $("#setBase").addEventListener("input", updateEndpointPreview);
+
+$("#setProv").addEventListener("change", (e) => {
+  const next = e.target.value;
+  commitProviderForm(); // render ulang <select> di dalamnya, jadi simpan pilihan dulu
+  cfg.curProvider = next;
+  fillProviderForm();
+});
+
+$("#btnProvAdd").addEventListener("click", () => {
+  if (cfg.providers.length >= MAX_PROVIDERS) {
+    toast("Maksimal " + MAX_PROVIDERS + " provider.");
+    return;
+  }
+  commitProviderForm();
+  const used = new Set(cfg.providers.map((p) => p.name));
+  let n = cfg.providers.length + 1;
+  while (used.has("Provider " + n)) n++;
+  const p = newProviderObj({ name: "Provider " + n });
+  cfg.providers.push(p);
+  cfg.curProvider = p.id;
+  fillProviderForm();
+  toast("Provider baru ditambahkan — isi Base URL & API Key, lalu Simpan.", "ok");
+});
+
+$("#btnProvDel").addEventListener("click", () => {
+  if (cfg.providers.length <= 1) {
+    toast("Minimal harus ada satu provider.");
+    return;
+  }
+  const p = activeProvider();
+  if (!confirm('Hapus provider "' + p.name + '"? API Key dan daftar modelnya ikut hilang.')) return;
+  cfg.providers = cfg.providers.filter((x) => x.id !== p.id);
+  cfg.curProvider = cfg.providers[0].id;
+  fillProviderForm();
+  toast("Provider dihapus — tekan Simpan untuk menerapkan.", "ok");
+});
 
 /* Toggle Bikin Gambar: langsung berlaku & tersimpan saat digeser
    (tidak menunggu tombol Simpan — biar tidak "kelihatan aktif tapi hilang"). */
@@ -131,61 +215,68 @@ function addModelFrom(inputSel, arr, kind) {
   }
   arr.push(name);
   inp.value = "";
-  saveCfg();
   refreshModelSelects();
   renderChipList(kind === "chat" ? $("#chatModelList") : $("#imgModelList"), arr, kind);
 }
 $("#addChatModel").addEventListener("click", () =>
-  addModelFrom("#newChatModel", cfg.chatModels, "chat")
+  addModelFrom("#newChatModel", activeProvider().chatModels, "chat")
 );
 $("#addImgModel").addEventListener("click", () =>
-  addModelFrom("#newImgModel", cfg.imgModels, "img")
+  addModelFrom("#newImgModel", activeProvider().imgModels, "img")
 );
-$("#newChatModel").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    $("#addChatModel").click();
-  }
-});
-$("#newImgModel").addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    $("#addImgModel").click();
-  }
-});
+["#newChatModel", "#newImgModel"].forEach((sel) =>
+  $(sel).addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      $(sel === "#newChatModel" ? "#addChatModel" : "#addImgModel").click();
+    }
+  })
+);
 
 $("#chatModel").addEventListener("change", (e) => {
-  cfg.curChat = e.target.value;
+  activeProvider().curChat = e.target.value;
   saveCfg();
 });
 $("#imgModel").addEventListener("change", (e) => {
-  cfg.curImg = e.target.value;
+  activeProvider().curImg = e.target.value;
   saveCfg();
 });
 
 $("#btnSave").addEventListener("click", () => {
-  const raw = $("#setBase").value.trim();
-  const base = normBase(raw);
-  if (base && !/^https?:\/\/[^\s]+$/i.test(base)) {
-    toast("Base URL tidak valid. Contoh: https://api.openai.com/v1");
-    return;
+  commitProviderForm();
+  for (const p of cfg.providers) {
+    const base = normBase(p.baseUrl);
+    if (base && !/^https?:\/\/[^\s]+$/i.test(base)) {
+      cfg.curProvider = p.id;
+      fillProviderForm();
+      toast('Base URL provider "' + p.name + '" tidak valid. Contoh: https://api.openai.com/v1');
+      return;
+    }
+    p.baseUrl = base; // kosong diperbolehkan; diperingatkan saat dipakai
   }
-  cfg.baseUrl = base || DEFAULTS.baseUrl;
-  cfg.apiKey = $("#setKey").value.trim();
+  if (!cfg.providers.some((p) => p.id === cfg.curProvider)) cfg.curProvider = cfg.providers[0].id;
+
   cfg.system = $("#setSys").value;
   cfg.imgEditMode = $("#setImgMode").value || "auto";
   cfg.imgEnabled = $("#setImgEnabled").checked === true;
   saveCfg();
+  refreshModelSelects();
   applyFeatureFlags();
-  closeSettings();
+  provBackup = null;
+  sheet.classList.remove("on");
+  const p = activeProvider();
   log(
     "cfg",
-    "Tersimpan · base=" +
-      cfg.baseUrl +
+    "Tersimpan · provider=" +
+      p.name +
+      " (" +
+      cfg.providers.length +
+      ") · base=" +
+      (p.baseUrl || "–") +
       " · key " +
-      (cfg.apiKey ? "✓" : "–") +
+      (p.apiKey ? "✓" : "–") +
       " · model=" +
-      cfg.curChat +
+      p.curChat +
       " · gambar " +
       (cfg.imgEnabled ? "on" : "off")
   );

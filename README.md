@@ -19,8 +19,10 @@ mengirim key ke mana pun selain endpoint yang diisi pengguna sendiri.
 - **Bikin Gambar** — text-to-image & edit/referensi gambar, ukuran preset + custom (`64–4096` px per sisi),
   format output PNG/JPEG/WebP, fallback konversi saat download.
 - **Lampiran chat** — gambar & file teks (dipotong otomatis), draft tetap ada saat pindah sesi.
-- **Pengaturan fleksibel** — Base URL + API key, daftar model chat & gambar yang bisa diubah, system prompt,
-  toggle fitur gambar.
+- **Banyak provider** — simpan beberapa Base URL + API key sekaligus (mis. OpenAI, OpenRouter, server lokal).
+  Tiap provider punya nama, Base URL, API key, daftar model chat & gambar, dan pilihan model sendiri; ganti
+  provider aktif lewat dropdown di Pengaturan. Permintaan selalu dikirim ke provider aktif saja.
+- **Pengaturan fleksibel** — daftar model chat & gambar per provider, system prompt, toggle fitur gambar.
 - **Log debug** — ring buffer 150 entri di Pengaturan (metadata saja, rahasia dimasking), tombol Salin & Hapus.
 - **Dev server** — auto-reload saat file berubah, bisa dibuka dari HP di Wi-Fi yang sama.
 
@@ -37,7 +39,7 @@ mengirim key ke mana pun selain endpoint yang diisi pengguna sendiri.
 │   │   ├── math.css            # tampilan rumus (pecahan, matriks, aksen, ...)
 │   │   └── components.css      # tab gambar, settings sheet, drawer, sheet aksi, lampiran
 │   └── js/                     # script klasik, dimuat berurutan (defer) — urutan = dependensi
-│       ├── config.js           # konstanta, DEFAULTS, state (cfg/sessions), localStorage
+│       ├── config.js           # konstanta, daftar provider, state (cfg/sessions), localStorage
 │       ├── dom.js              # helper DOM ($, el, toast, esc)
 │       ├── log.js              # log debug, masking rahasia, util URL/error
 │       ├── math.js             # renderer LaTeX + kimia
@@ -74,7 +76,7 @@ Atau server statis lain:
 npx serve .                    # atau: python3 -m http.server 8080
 ```
 
-Lalu buka Pengaturan → isi Base URL (mis. `https://api.openai.com/v1`), API key, pilih model → Simpan.
+Lalu buka Pengaturan → pilih/tambah provider, isi Base URL (mis. `https://api.openai.com/v1`), API key, pilih model → Simpan.
 
 ## Deploy ke Vercel
 

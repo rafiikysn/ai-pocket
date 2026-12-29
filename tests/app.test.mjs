@@ -55,7 +55,7 @@ test("pengaturan: simpan Base URL + API key ke localStorage & validasi URL", asy
   assert.ok($("#sheet").classList.contains("on"));
   setVal("#setBase", "bukan url");
   click("#btnSave");
-  assert.match(app.toastTxt(), /Base URL tidak valid/);
+  assert.match(app.toastTxt(), /Base URL provider .* tidak valid/);
 
   setVal("#setBase", "http://127.0.0.1:8765/v1/");
   setVal("#setKey", "sk-test-123");
@@ -64,10 +64,11 @@ test("pengaturan: simpan Base URL + API key ke localStorage & validasi URL", asy
   await sleep(20);
   assert.equal($("#sheet").classList.contains("on"), false);
   assert.equal(app.toastTxt(), "Pengaturan tersimpan.");
-  assert.equal(w.eval("cfg.baseUrl"), "http://127.0.0.1:8765/v1");
-  assert.equal(w.eval("cfg.apiKey"), "sk-test-123");
+  assert.equal(w.eval("activeProvider().baseUrl"), "http://127.0.0.1:8765/v1");
+  assert.equal(w.eval("activeProvider().apiKey"), "sk-test-123");
   const stored = JSON.parse(w.localStorage.getItem("aipocket.config.v1"));
-  assert.equal(stored.apiKey, "sk-test-123");
+  assert.equal(stored.providers[0].apiKey, "sk-test-123");
+  assert.equal("apiKey" in stored, false);
   assert.equal(stored.imgEnabled, true);
   assert.equal($("#viewImg") !== null, true);
 });
@@ -82,7 +83,7 @@ test("chat: kirim pesan → panggil /chat/completions dengan Bearer key, render 
   assert.equal(requests[0].url, "http://127.0.0.1:8765/v1/chat/completions");
   assert.equal(requests[0].auth, "Bearer sk-test-123");
   const payload = JSON.parse(requests[0].body);
-  assert.equal(payload.model, w.eval("cfg.curChat"));
+  assert.equal(payload.model, w.eval("activeProvider().curChat"));
   assert.equal(payload.messages.at(-1).role, "user");
   assert.equal(w.eval("curSession().messages.length"), 2);
   const bubbles = d.querySelectorAll("#msgs .row");
@@ -136,7 +137,7 @@ test("sesi: baru, ganti nama, pindah, hapus", async () => {
 
 test("gambar: ukuran custom + format webp dikirim sebagai output_format", async () => {
   const { $, click, setVal, sleep, w, d } = app;
-  w.eval("cfg.curImg='gpt-image-1'; cfg.imgEnabled=true;");
+  w.eval("activeProvider().curImg='gpt-image-1'; cfg.imgEnabled=true;");
   d.querySelector('nav button[data-tab="img"]').dispatchEvent(
     new w.MouseEvent("click", { bubbles: true })
   );

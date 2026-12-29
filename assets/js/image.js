@@ -125,7 +125,7 @@ function normalizeImageUrl(raw) {
   if (/^\/\//.test(s)) return "https:" + s;
   if (!/^[a-z][a-z0-9+.-]*:/i.test(s)) {
     try {
-      return new URL(s, String(cfg.baseUrl || "").replace(/\/*$/, "/")).href;
+      return new URL(s, String(activeProvider().baseUrl || "").replace(/\/*$/, "/")).href;
     } catch {
       return "";
     }
@@ -242,6 +242,7 @@ $("#imgFormat").addEventListener("change", () => {
 });
 
 async function generateImage() {
+  const prov = activeProvider();
   if (generating) return;
   const prompt = $("#imgPrompt").value.trim();
   const size = imgSizeValue();
@@ -255,11 +256,11 @@ async function generateImage() {
     toast("Ukuran custom tidak valid — isi lebar & tinggi antara 64 dan 4096 px.");
     return;
   }
-  if (!cfg.baseUrl) {
+  if (!prov.baseUrl) {
     toast("Base URL belum diatur. Buka Pengaturan.");
     return;
   }
-  if (!cfg.apiKey) {
+  if (!prov.apiKey) {
     toast("API Key belum diatur. Buka Pengaturan.");
     return;
   }
@@ -268,10 +269,13 @@ async function generateImage() {
   setGenLoading(true);
   $("#imgOut").innerHTML = "";
 
-  const genUrl = endpoint(cfg.baseUrl, "/images/generations");
-  const editUrl = endpoint(cfg.baseUrl, "/images/edits");
-  const auth = { Authorization: "Bearer " + cfg.apiKey };
-  const jsonHeaders = { "Content-Type": "application/json", Authorization: "Bearer " + cfg.apiKey };
+  const genUrl = endpoint(prov.baseUrl, "/images/generations");
+  const editUrl = endpoint(prov.baseUrl, "/images/edits");
+  const auth = { Authorization: "Bearer " + prov.apiKey };
+  const jsonHeaders = {
+    "Content-Type": "application/json",
+    Authorization: "Bearer " + prov.apiKey,
+  };
 
   try {
     let shot = null,
@@ -284,7 +288,7 @@ async function generateImage() {
       "→ " +
         (refImg ? "edit" : "gen") +
         " · " +
-        cfg.curImg +
+        prov.curImg +
         " · " +
         size +
         (outFmt ? " · " + outFmt : "") +
@@ -296,7 +300,7 @@ async function generateImage() {
         method: "POST",
         headers: jsonHeaders,
         body: JSON.stringify(
-          Object.assign({ model: cfg.curImg, prompt: prompt, n: 1, size: size }, fmtPart)
+          Object.assign({ model: prov.curImg, prompt: prompt, n: 1, size: size }, fmtPart)
         ),
       });
     } else {
@@ -316,7 +320,7 @@ async function generateImage() {
               headers: jsonHeaders,
               body: JSON.stringify(
                 Object.assign(
-                  { model: cfg.curImg, prompt: prompt, n: 1, size: size, image: refImg.dataUrl },
+                  { model: prov.curImg, prompt: prompt, n: 1, size: size, image: refImg.dataUrl },
                   fmtPart
                 )
               ),
@@ -324,7 +328,7 @@ async function generateImage() {
             usedVia = "generations (field image)";
           } else {
             const fd = new FormData();
-            fd.append("model", cfg.curImg);
+            fd.append("model", prov.curImg);
             fd.append("prompt", prompt);
             fd.append("size", size);
             fd.append("n", "1");

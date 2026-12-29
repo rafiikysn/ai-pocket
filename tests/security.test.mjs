@@ -45,7 +45,7 @@ test("safeImageSrc whitelist: https & data:image raster boleh, skema lain ditola
 
 test("normalizeImageUrl: URL relatif di-resolve ke Base URL, bukan dibiarkan", () => {
   const { w } = app;
-  w.eval('cfg.baseUrl = "http://127.0.0.1:7860/v1"');
+  w.eval('activeProvider().baseUrl = "http://127.0.0.1:7860/v1"');
   assert.equal(w.normalizeImageUrl("/out/img.png"), "http://127.0.0.1:7860/out/img.png");
   assert.equal(w.normalizeImageUrl("out/img.png"), "http://127.0.0.1:7860/v1/out/img.png");
   assert.equal(w.normalizeImageUrl("https://a.test/x.png"), "https://a.test/x.png");

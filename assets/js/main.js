@@ -11,12 +11,15 @@ renderChat();
 updateSendState();
 autoGrow();
 renderLogs();
+const prov = activeProvider();
 log(
   "init",
-  "App siap · base=" +
-    (cfg.baseUrl || "–") +
+  "App siap · provider=" +
+    prov.name +
+    " · base=" +
+    (prov.baseUrl || "–") +
     " · chat=" +
-    cfg.curChat +
+    prov.curChat +
     " · gambar=" +
     (cfg.imgEnabled ? "on" : "off") +
     " · sesi=" +

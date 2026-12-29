@@ -7,14 +7,14 @@ const CFG_KEY = "aipocket.config.v1";
 const CHAT_KEY = "aipocket.chat.v1";
 const LOG_KEY = "aipocket.logs.v1";
 
+const DEFAULT_BASE = "https://api.openai.com/v1";
+const DEFAULT_CHAT_MODELS = ["gpt-4o-mini", "Model Biasa", "Model Uncensored"];
+const DEFAULT_IMG_MODELS = ["dall-e-3", "Model Gambar Biasa", "Model Gambar Uncensored"];
+const MAX_PROVIDERS = 20;
+
+/* Pengaturan global (bukan per-provider) */
 const DEFAULTS = {
-  baseUrl: "https://openai.com",
-  apiKey: "",
   system: "",
-  chatModels: ["gpt-4o-mini", "Model Biasa", "Model Uncensored"],
-  imgModels: ["dall-e-3", "Model Gambar Biasa", "Model Gambar Uncensored"],
-  curChat: "gpt-4o-mini",
-  curImg: "dall-e-3",
   imgEditMode: "auto",
   imgEnabled: false,
   imgSize: "1024x1024",
@@ -35,15 +35,115 @@ function saveJSON(k, v) {
   } catch {}
 }
 
+/* ── Provider: tiap entri punya Base URL, API key, dan model sendiri ── */
+function providerNameFromUrl(url) {
+  const s = String(url || "").trim();
+  if (!s) return "Provider 1";
+  try {
+    const u = new URL(/^https?:\/\//i.test(s) ? s : "https://" + s);
+    return u.host || "Provider 1";
+  } catch {
+    return "Provider 1";
+  }
+}
+
+function shortId(prefix, idx) {
+  return (
+    prefix +
+    Date.now().toString(36) +
+    Math.random().toString(36).slice(2, 6) +
+    (idx == null ? "" : idx)
+  );
+}
+
+function normalizeProvider(p, idx) {
+  const src = p && typeof p === "object" ? p : {};
+  const cleanList = (arr, fb) => {
+    const out = (Array.isArray(arr) ? arr : [])
+      .filter((x) => typeof x === "string" && x.trim())
+      .map((x) => x.trim());
+    return out.length ? out : fb.slice();
+  };
+  const out = {
+    id: typeof src.id === "string" && src.id ? src.id : shortId("p", idx),
+    name:
+      typeof src.name === "string" && src.name.trim()
+        ? src.name.trim().slice(0, 40)
+        : "Provider " + ((idx || 0) + 1),
+    baseUrl: typeof src.baseUrl === "string" ? src.baseUrl.trim() : "",
+    apiKey: typeof src.apiKey === "string" ? src.apiKey.trim() : "",
+    chatModels: cleanList(src.chatModels, DEFAULT_CHAT_MODELS),
+    imgModels: cleanList(src.imgModels, DEFAULT_IMG_MODELS),
+  };
+  out.curChat = out.chatModels.includes(src.curChat) ? src.curChat : out.chatModels[0];
+  out.curImg = out.imgModels.includes(src.curImg) ? src.curImg : out.imgModels[0];
+  return out;
+}
+
+function newProviderObj(init) {
+  const src = Object.assign(
+    {
+      baseUrl: "",
+      apiKey: "",
+      chatModels: DEFAULT_CHAT_MODELS.slice(),
+      imgModels: DEFAULT_IMG_MODELS.slice(),
+    },
+    init || {}
+  );
+  return normalizeProvider(src);
+}
+
 let cfg = Object.assign({}, DEFAULTS, loadJSON(CFG_KEY, {}));
-if (!Array.isArray(cfg.chatModels) || !cfg.chatModels.length)
-  cfg.chatModels = DEFAULTS.chatModels.slice();
-if (!Array.isArray(cfg.imgModels) || !cfg.imgModels.length)
-  cfg.imgModels = DEFAULTS.imgModels.slice();
-if (!cfg.chatModels.includes(cfg.curChat)) cfg.curChat = cfg.chatModels[0];
-if (!cfg.imgModels.includes(cfg.curImg)) cfg.curImg = cfg.imgModels[0];
-if (!["auto", "gen", "edit"].includes(cfg.imgEditMode)) cfg.imgEditMode = "auto";
-cfg.imgEnabled = cfg.imgEnabled === true;
+
+(function migrateConfig() {
+  let migrated = false;
+  let list = (Array.isArray(cfg.providers) ? cfg.providers : [])
+    .filter((p) => p && typeof p === "object")
+    .map((p, i) => normalizeProvider(p, i));
+
+  if (!list.length) {
+    // migrasi format lama: satu koneksi flat (baseUrl/apiKey/model) di root config
+    const hadLegacy = "baseUrl" in cfg || "apiKey" in cfg || "chatModels" in cfg;
+    const baseUrl = typeof cfg.baseUrl === "string" ? cfg.baseUrl.trim() : "";
+    const legacy = normalizeProvider(
+      {
+        name: providerNameFromUrl(baseUrl),
+        baseUrl,
+        apiKey: cfg.apiKey,
+        chatModels: cfg.chatModels,
+        imgModels: cfg.imgModels,
+        curChat: cfg.curChat,
+        curImg: cfg.curImg,
+      },
+      0
+    );
+    list = [legacy];
+    migrated = migrated || hadLegacy;
+  }
+
+  cfg.providers = list;
+  if (!cfg.providers.some((p) => p.id === cfg.curProvider)) {
+    cfg.curProvider = cfg.providers[0].id;
+    migrated = true;
+  }
+  for (const k of ["baseUrl", "apiKey", "chatModels", "imgModels", "curChat", "curImg"]) {
+    if (k in cfg) {
+      delete cfg[k];
+      migrated = true;
+    }
+  }
+  if (!["auto", "gen", "edit"].includes(cfg.imgEditMode)) cfg.imgEditMode = "auto";
+  cfg.imgEnabled = cfg.imgEnabled === true;
+  if (typeof cfg.system !== "string") cfg.system = "";
+  if (typeof cfg.imgSize !== "string") cfg.imgSize = DEFAULTS.imgSize;
+  if (typeof cfg.imgFormat !== "string") cfg.imgFormat = "";
+  if (migrated) saveJSON(CFG_KEY, cfg);
+})();
+
+/* Provider yang sedang dipakai (Base URL, key, model semua dari sini). */
+function activeProvider() {
+  return cfg.providers.find((p) => p.id === cfg.curProvider) || cfg.providers[0];
+}
 
 /* ── Sesi chat (multi sesi + riwayat) ───────────────────── */
 const SESS_KEY = "aipocket.sessions.v2";

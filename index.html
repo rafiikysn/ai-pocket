@@ -203,7 +203,41 @@
           </div>
 
           <div class="sec">
-            <h3>Koneksi</h3>
+            <h3>Provider</h3>
+            <div class="field">
+              <div class="lbl">Provider aktif</div>
+              <div class="provrow">
+                <select id="setProv" aria-label="Pilih provider aktif"></select>
+                <button
+                  class="iconbtn provbtn"
+                  id="btnProvAdd"
+                  title="Tambah provider"
+                  aria-label="Tambah provider"
+                >
+                  +
+                </button>
+                <button
+                  class="iconbtn provbtn"
+                  id="btnProvDel"
+                  title="Hapus provider"
+                  aria-label="Hapus provider"
+                >
+                  −
+                </button>
+              </div>
+              <div class="hint" id="provHint">1 provider tersimpan.</div>
+            </div>
+            <div class="field">
+              <div class="lbl">Nama provider</div>
+              <input
+                id="setProvName"
+                type="text"
+                placeholder="mis. OpenAI, OpenRouter, Server lokal"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+              />
+            </div>
             <div class="field">
               <div class="lbl">Base URL</div>
               <input
@@ -238,8 +272,9 @@
               </div>
             </div>
             <div class="hint">
-              Data hanya disimpan di localStorage browser HP ini. Permintaan dikirim cuma ke Base
-              URL di atas.
+              Bisa tambah banyak provider; Base URL, API Key, dan daftar model disimpan terpisah per
+              provider di localStorage browser HP ini. Permintaan dikirim cuma ke Base URL provider
+              yang aktif.
             </div>
           </div>
 

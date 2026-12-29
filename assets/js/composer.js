@@ -3,16 +3,17 @@
 async function sendChat() {
   const sess = curSession();
   const sid = sess.id;
+  const prov = activeProvider();
   if (busy.has(sid)) return;
 
   const text = chatInput.value.trim();
   if (!text && !pending.length) return;
 
-  if (!cfg.baseUrl) {
+  if (!prov.baseUrl) {
     toast("Base URL belum diatur. Buka Pengaturan.");
     return;
   }
-  if (!cfg.apiKey) {
+  if (!prov.apiKey) {
     toast("API Key belum diatur. Buka Pengaturan.");
     return;
   }
@@ -37,12 +38,14 @@ async function sendChat() {
   if (cfg.system.trim()) messages.push({ role: "system", content: cfg.system.trim() });
   msgs.slice(-40).forEach((m) => messages.push({ role: m.role, content: outgoingContent(m) }));
 
-  const url = endpoint(cfg.baseUrl, "/chat/completions");
+  const url = endpoint(prov.baseUrl, "/chat/completions");
   const t0 = performance.now();
   log(
     "chat",
     "→ " +
-      cfg.curChat +
+      prov.name +
+      " · " +
+      prov.curChat +
       " · " +
       messages.length +
       " pesan" +
@@ -54,9 +57,9 @@ async function sendChat() {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: "Bearer " + cfg.apiKey,
+        Authorization: "Bearer " + prov.apiKey,
       },
-      body: JSON.stringify({ model: cfg.curChat, messages: messages }),
+      body: JSON.stringify({ model: prov.curChat, messages: messages }),
     });
 
     if (!res.ok) throw new Error(await readError(res));
