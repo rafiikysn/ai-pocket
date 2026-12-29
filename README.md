@@ -152,6 +152,29 @@ body, dan menambahkan header CORS untuk WebView. Untuk upstream lain, jalankan d
 untuk jaringan lokal/tepercaya — jangan diekspos ke internet tanpa autentikasi/rate limit. Kalau frontend
 dihosting statis di tempat lain, siapkan proxy kecil dengan perilaku yang sama di depan provider.
 
+### VPS sendiri + HTTPS (Caddy)
+
+Kalau punya VPS dan domain, frontend statis dan proxy bisa dijalankan sekaligus di VPS itu tanpa Vercel
+dan tanpa Cloudflare:
+
+1. Arahkan A record domain ke IP VPS.
+2. Salin folder ini ke VPS, lalu jalankan server di localhost saja:
+   `AIPOCKET_HOST=127.0.0.1 python3 dev-server.py 8080` (atau lewat systemd).
+3. Pasang Caddy dan arahkan domain ke `127.0.0.1:8080`; Caddy mengurus sertifikat HTTPS otomatis:
+
+```text
+ai.example.com {
+    reverse_proxy 127.0.0.1:8080
+}
+```
+
+4. Buka `https://ai.example.com`, lalu isi Base URL provider Subgate dengan
+   `https://ai.example.com/proxy/v1`. Browser, proxy, dan upstream jadi satu alur HTTPS; API key tetap
+   tersimpan di browser.
+
+Cloudflare tidak wajib; kalau domainnya kebetulan di Cloudflare, cukup pakai DNS-only (atau SSL Full
+strict) supaya Caddy bisa menerbitkan sertifikat.
+
 ## Batasan
 
 - Hanya endpoint kompatibel OpenAI (`/chat/completions`, `/images/generations`, `/images/edits`).

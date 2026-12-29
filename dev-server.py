@@ -21,6 +21,8 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
+# Di VPS di belakang reverse proxy (Caddy/Nginx), set AIPOCKET_HOST=127.0.0.1
+BIND_HOST = os.environ.get("AIPOCKET_HOST", "0.0.0.0")
 # Proxy opsional untuk provider yang menolak CORS/CSRF browser (mis. Subgate).
 # Default upstream tetap https://subgate.web.id; bisa diganti lewat env.
 PROXY_PREFIX = "/proxy"
@@ -220,7 +222,7 @@ def lan_ips():
 if __name__ == "__main__":
     os.chdir(ROOT)
     handler = functools.partial(Handler, directory=ROOT)
-    srv = ThreadingHTTPServer(("0.0.0.0", PORT), handler)
+    srv = ThreadingHTTPServer((BIND_HOST, PORT), handler)
     print("AI Pocket dev server")
     print("  folder : %s" % ROOT)
     print("  lokal  : http://127.0.0.1:%d/" % PORT)

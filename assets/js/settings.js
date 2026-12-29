@@ -37,7 +37,7 @@ function updateEndpointPreview() {
     hint.textContent = directSubgate
       ? location.protocol === "http:"
         ? "Subgate menolak CORS browser. Pakai proxy: " + location.origin + "/proxy/v1"
-        : "Subgate menolak CORS browser. Butuh proxy HTTPS (mis. /api/proxy/v1) di depan Subgate."
+        : "Subgate menolak CORS browser. Butuh proxy HTTPS (mis. " + location.origin + "/proxy/v1)."
       : "";
   }
 }
