@@ -133,6 +133,10 @@ lalu mem-boot aplikasi, dengan `fetch` dimock.
 - Hanya endpoint kompatibel OpenAI (`/chat/completions`, `/images/generations`, `/images/edits`).
 - Tidak ada streaming respons (menunggu JSON lengkap), termasuk saat rapat multi-agent.
 - Pencarian web butuh Tavily API Key milik pengguna; tanpa itu rapat hanya memakai sumber manual.
+- Karena request dikirim langsung dari browser, provider harus mengizinkan CORS/Origin aplikasi. Server yang
+  menolak origin (mis. membalas 403 CSRF saat preflight `OPTIONS`) akan muncul sebagai "Failed to fetch"; pakai
+  provider yang mengizinkan atau pasang proxy di depan provider tersebut. Pesan error rapat sekarang menyertakan
+  URL endpoint dan petunjuk CORS/CSRF.
 - Pembersihan sitasi bergantung pada kepatuhan model menulis `[S1]`; sitasi yang tidak ada di daftar
   ditandai "tidak dikenal" dan tidak dijadikan tautan.
 - Renderer LaTeX adalah subset ringan, bukan KaTeX/MathJax penuh.

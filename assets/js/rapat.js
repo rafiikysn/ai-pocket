@@ -356,19 +356,39 @@ function buildJudgeMessages(rapat) {
 }
 
 /* ── Panggil model (non-streaming) ──────────────────────── */
+function rapatFetchError(err, url) {
+  const raw = err && err.message ? err.message : String(err);
+  if (
+    (err && err.name === "TypeError") ||
+    /failed to fetch|networkerror|load failed|fetch failed/i.test(raw)
+  ) {
+    return (
+      "Tidak bisa terhubung ke server — cek Base URL, koneksi, atau CORS/CSRF server. (" + url + ")"
+    );
+  }
+  return raw;
+}
+
 async function callRapatModel(prov, model, messages, signal) {
   if (!prov) throw new Error("Provider tidak ditemukan");
   if (!prov.baseUrl) throw new Error("Base URL provider " + prov.name + " belum diatur");
   if (!prov.apiKey) throw new Error("API Key provider " + prov.name + " belum diatur");
-  const res = await fetch(endpoint(prov.baseUrl, "/chat/completions"), {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + prov.apiKey,
-    },
-    body: JSON.stringify({ model: model, messages: messages, stream: false }),
-    signal: signal,
-  });
+  const url = endpoint(prov.baseUrl, "/chat/completions");
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + prov.apiKey,
+      },
+      body: JSON.stringify({ model: model, messages: messages, stream: false }),
+      signal: signal,
+    });
+  } catch (err) {
+    if (isAbort(err)) throw err;
+    throw new Error(rapatFetchError(err, url));
+  }
   if (!res.ok) throw new Error(await readError(res));
   let j;
   try {

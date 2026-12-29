@@ -387,3 +387,31 @@ test("rapat: satu agent gagal tetap lanjut, error ditampilkan, juri tetap menyim
   assert.match($("#rapatRunStatus").textContent, /1 gagal/);
   assert.equal(w.eval("rapats[0].status"), "done");
 });
+
+test("rapat: fetch gagal jaringan menampilkan pesan CORS/CSRF + URL, bukan 'Failed to fetch' mentah", async () => {
+  let aborted = false;
+  const a = boot({
+    fetch: (url, init) => {
+      if (String(url).includes("tavily")) return Promise.resolve(jsonRes({ results: [] }));
+      return Promise.reject(new TypeError("Failed to fetch"));
+    },
+  });
+  await a.sleep(25);
+  const { $, click, setVal, w } = a;
+  click('nav button[data-tab="rapat"]');
+  setVal("#rapatTopic", "Uji jaringan");
+  setVal("#rapatQuestion", "Apa yang terjadi kalau server menolak CORS?");
+  setVal("#rapatAgents", "2");
+  setVal("#rapatRounds", "1");
+  click("#btnRapatStart");
+  assert.equal(await waitFor(a, "rapatRunning === false"), true);
+  await a.sleep(20);
+  const err = await a.w.eval("rapats[0].steps[0].error");
+  assert.match(err, /CORS\/CSRF/);
+  assert.match(err, /http:\/\/127\.0\.0\.1:8765\/v1\/chat\/completions/);
+  assert.doesNotMatch(err, /^Failed to fetch$/);
+  const logText = $("#logView").textContent;
+  assert.match(logText, /CORS\/CSRF/);
+  assert.equal(w.eval("rapats[0].status"), "error");
+  aborted = true;
+});
