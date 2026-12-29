@@ -32,13 +32,18 @@ function updateEndpointPreview() {
   $("#epPreview").style.whiteSpace = "pre-line";
   const hint = $("#proxyHint");
   const directSubgate = /^https?:\/\/subgate\.web\.id/i.test(b) && !/\/proxy(\/|$)/.test(b);
+  const demo = isDemoProvider({ baseUrl: b });
   if (hint) {
-    hint.style.display = directSubgate ? "" : "none";
-    hint.textContent = directSubgate
-      ? location.protocol === "http:"
-        ? "Subgate menolak CORS browser. Pakai proxy: " + location.origin + "/proxy/v1"
-        : "Subgate menolak CORS browser. Butuh proxy HTTPS (mis. " + location.origin + "/proxy/v1)."
-      : "";
+    hint.style.display = demo || directSubgate ? "" : "none";
+    hint.textContent = demo
+      ? "Mode Uji Coba: model demo bawaan sudah aktif tanpa API key. Untuk kualitas penuh, ganti Base URL dan API Key dengan milik Anda sendiri."
+      : directSubgate
+        ? location.protocol === "http:"
+          ? "Subgate menolak CORS browser. Pakai proxy: " + location.origin + "/proxy/v1"
+          : "Subgate menolak CORS browser. Butuh proxy HTTPS (mis. " +
+            location.origin +
+            "/proxy/v1)."
+        : "";
   }
 }
 
@@ -340,6 +345,9 @@ $("#btnSave").addEventListener("click", () => {
       return;
     }
     p.baseUrl = base; // kosong diperbolehkan; diperingatkan saat dipakai
+    if (isDemoProvider({ baseUrl: base }) && /^\/demo\/v1\/?$/i.test(p.baseUrl)) {
+      p.baseUrl = DEMO_BASE;
+    }
   }
   if (!cfg.providers.some((p) => p.id === cfg.curProvider)) cfg.curProvider = cfg.providers[0].id;
 
@@ -353,6 +361,7 @@ $("#btnSave").addEventListener("click", () => {
   refreshModelSelects();
   applyFeatureFlags();
   if (typeof refreshRapatSetup === "function") refreshRapatSetup();
+  if (typeof renderDemoNotices === "function") renderDemoNotices();
   provBackup = null;
   sheet.classList.remove("on");
   const p = activeProvider();

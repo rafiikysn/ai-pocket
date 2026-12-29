@@ -13,6 +13,12 @@ const DEFAULT_CHAT_MODELS = ["gpt-4o-mini", "Model Biasa", "Model Uncensored"];
 const DEFAULT_IMG_MODELS = ["dall-e-3", "Model Gambar Biasa", "Model Gambar Uncensored"];
 const MAX_PROVIDERS = 20;
 
+const DEMO_ID = "demo";
+const DEMO_NAME = "Uji Coba";
+const DEMO_BASE = "/demo/v1";
+const DEMO_MODEL = "Model Demo (Uji Coba)";
+const DEMO_IMG_MODEL = "Gambar tidak tersedia di mode uji coba";
+
 /* Pengaturan global (bukan per-provider) */
 const RAPAT_DEFAULTS = {
   agentCount: 3,
@@ -106,6 +112,36 @@ function newProviderObj(init) {
   return normalizeProvider(src);
 }
 
+/* Provider bawaan mode uji coba: tanpa akun/key, dilayani server lewat /demo/v1. */
+function demoProviderObj() {
+  return normalizeProvider({
+    id: DEMO_ID,
+    name: DEMO_NAME,
+    baseUrl: DEMO_BASE,
+    apiKey: "demo",
+    chatModels: [DEMO_MODEL],
+    imgModels: [DEMO_IMG_MODEL],
+    curChat: DEMO_MODEL,
+    curImg: DEMO_IMG_MODEL,
+  });
+}
+
+function isDemoProvider(p) {
+  if (!p) return false;
+  const b = String(p.baseUrl || "").trim();
+  if (!b) return false;
+  try {
+    const abs = /^https?:\/\//i.test(b)
+      ? b
+      : b.startsWith("/")
+        ? "https://placeholder.invalid" + b
+        : "https://" + b;
+    return /\/demo\/v1\/?$/i.test(new URL(abs).pathname);
+  } catch {
+    return /(^|\/)demo\/v1\/?$/i.test(b);
+  }
+}
+
 let cfg = Object.assign({}, DEFAULTS, loadJSON(CFG_KEY, {}));
 
 (function migrateConfig() {
@@ -117,21 +153,26 @@ let cfg = Object.assign({}, DEFAULTS, loadJSON(CFG_KEY, {}));
   if (!list.length) {
     // migrasi format lama: satu koneksi flat (baseUrl/apiKey/model) di root config
     const hadLegacy = "baseUrl" in cfg || "apiKey" in cfg || "chatModels" in cfg;
-    const baseUrl = typeof cfg.baseUrl === "string" ? cfg.baseUrl.trim() : "";
-    const legacy = normalizeProvider(
-      {
-        name: providerNameFromUrl(baseUrl),
-        baseUrl,
-        apiKey: cfg.apiKey,
-        chatModels: cfg.chatModels,
-        imgModels: cfg.imgModels,
-        curChat: cfg.curChat,
-        curImg: cfg.curImg,
-      },
-      0
-    );
-    list = [legacy];
-    migrated = migrated || hadLegacy;
+    if (!hadLegacy) {
+      // pengguna baru: mulai dengan mode uji coba yang langsung bisa dipakai
+      list = [demoProviderObj()];
+    } else {
+      const baseUrl = typeof cfg.baseUrl === "string" ? cfg.baseUrl.trim() : "";
+      const legacy = normalizeProvider(
+        {
+          name: providerNameFromUrl(baseUrl),
+          baseUrl,
+          apiKey: typeof cfg.apiKey === "string" ? cfg.apiKey.trim() : "",
+          chatModels: cfg.chatModels,
+          imgModels: cfg.imgModels,
+          curChat: cfg.curChat,
+          curImg: cfg.curImg,
+        },
+        0
+      );
+      list = [legacy];
+    }
+    migrated = true;
   }
 
   cfg.providers = list;

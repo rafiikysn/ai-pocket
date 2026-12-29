@@ -158,7 +158,7 @@ test("request memakai Base URL, API key, dan model milik provider aktif", async 
   await sleep(20);
   const opts = [...app.d.querySelectorAll("#chatModel option")].map((o) => o.value);
   assert.equal(opts.includes("anthropic/claude-3.5-sonnet"), false);
-  assert.equal(w.eval("document.querySelector('#chatModel').value"), "gpt-4o-mini");
+  assert.equal(w.eval("document.querySelector('#chatModel').value"), "Model Demo (Uji Coba)");
 
   reqs.length = 0;
   setVal("#chatInput", "halo dari lokal");

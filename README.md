@@ -29,8 +29,7 @@ python3 dev-server.py        # or: python3 dev-server.py 3000
 ```
 
 1. Open `http://127.0.0.1:8080/` (from a phone, use the `HP/LAN` address printed in the terminal).
-2. Go to **⚙ Settings → Provider** (labeled **Pengaturan → Provider** in the UI).
-3. Enter the **Base URL** (e.g. `https://api.openai.com/v1`), **API Key**, and model, then click **Save**.
+2. A fresh install starts in **Mode Uji Coba** (trial mode): you can chat immediately without an API key. When you want better quality, go to **⚙ Settings → Provider** (labeled **Pengaturan → Provider** in the UI), enter your own **Base URL** (e.g. `https://api.openai.com/v1`), **API Key**, and model, then click **Save**.
 
 > [!WARNING]
 > By default, `dev-server.py` listens on `0.0.0.0` and serves **every file in the folder**,
@@ -142,6 +141,36 @@ connect to the server). Point the Base URL to `http://<host>:8080/proxy/v1`.
 
 The proxy forwards the `Authorization` header without storing keys or request bodies. It has **no
 authentication or rate limiting**, so anyone who can reach it can use it as a relay to the upstream.
+
+## Mode Uji Coba (trial mode)
+
+A fresh browser profile gets a default provider named **Uji Coba** with Base URL `/demo/v1`. It can
+chat without any API key: the browser calls the local `dev-server.py` demo endpoint, which forwards
+the request server-side to a public OpenAI-compatible upstream and locks the model. The demo model
+has limited quality and speed; the UI shows a notice in Chat, Rapat, and Image tabs.
+
+- Only `POST /demo/v1/chat/completions` (and `GET /demo/v1/models`) are available. Image generation is
+  not supported in trial mode.
+- Rate limits are enforced in memory: per client IP per minute, per client IP per day, and a global
+  daily cap. `X-Forwarded-For` is used when present (e.g. behind Tailscale Funnel); otherwise the
+  socket address is used.
+- The default upstream is a third-party public service (`api.apisfreellm.com`, model `free-ai`). It
+  may change, rate-limit, or disappear at any time. Do not send personal or confidential data in trial
+  mode. For serious use, switch the provider to your own API key in Settings.
+- Existing saved providers are never replaced. Trial mode is only the default for a fresh config; the
+  `/proxy/v1` CORS proxy remains separate and is unaffected.
+
+| Environment variable         | Default                          | Purpose                                  |
+| ---------------------------- | -------------------------------- | ---------------------------------------- |
+| `AIPOCKET_DEMO_UPSTREAM`     | `https://api.apisfreellm.com/v1` | Upstream base for demo chat              |
+| `AIPOCKET_DEMO_MODEL`        | `free-ai`                        | Model forced by the server               |
+| `AIPOCKET_DEMO_KEY`          | empty                            | Optional upstream key (never sent to UI) |
+| `AIPOCKET_DEMO_TIMEOUT`      | `90`                             | Upstream timeout (seconds)               |
+| `AIPOCKET_DEMO_MAX_BODY`     | `262144`                         | Maximum request body (bytes)             |
+| `AIPOCKET_DEMO_MAX_TOKENS`   | `1200`                           | `max_tokens` sent to upstream            |
+| `AIPOCKET_DEMO_RPM`          | `30`                             | Requests per IP per minute               |
+| `AIPOCKET_DEMO_DAILY_PER_IP` | `300`                            | Requests per IP per day (UTC)            |
+| `AIPOCKET_DEMO_DAILY_TOTAL`  | `2000`                           | Global requests per day (UTC)            |
 
 ## Built-in web search
 

@@ -46,6 +46,23 @@ SEARCH_CACHE_MAX = 64
 _SEARCH_CACHE = {}
 _SEARCH_LOCK = threading.Lock()
 
+# Mode uji coba tanpa akun/key: endpoint publik OpenAI-compatible, dikunci ke satu model
+# di sisi server supaya frontend netral dan kuota/batas pemakaian bisa dijaga.
+DEMO_PREFIX = "/demo"
+DEMO_UPSTREAM = os.environ.get("AIPOCKET_DEMO_UPSTREAM", "https://api.apisfreellm.com/v1").rstrip("/")
+DEMO_MODEL = os.environ.get("AIPOCKET_DEMO_MODEL", "free-ai")
+DEMO_KEY = os.environ.get("AIPOCKET_DEMO_KEY", "").strip()
+DEMO_TIMEOUT = float(os.environ.get("AIPOCKET_DEMO_TIMEOUT", "90"))
+DEMO_MAX_BODY = int(os.environ.get("AIPOCKET_DEMO_MAX_BODY", "262144"))
+DEMO_MAX_TOKENS = int(os.environ.get("AIPOCKET_DEMO_MAX_TOKENS", "1200"))
+DEMO_RPM = int(os.environ.get("AIPOCKET_DEMO_RPM", "30"))
+DEMO_DAILY_PER_IP = int(os.environ.get("AIPOCKET_DEMO_DAILY_PER_IP", "300"))
+DEMO_DAILY_TOTAL = int(os.environ.get("AIPOCKET_DEMO_DAILY_TOTAL", "2000"))
+_DEMO_HITS = {}
+_DEMO_DAILY = {}
+_DEMO_TOTAL = {"day": "", "count": 0}
+_DEMO_LOCK = threading.Lock()
+
 _WORD_RE = re.compile(r"[a-z0-9]+", re.I)
 _STOPWORDS = set(
     (
@@ -366,6 +383,46 @@ def mtime_stamp():
     return "assets:%d:%d:%d" % (newest, total, count)
 
 
+def _demo_client_ip(handler):
+    xff = handler.headers.get("X-Forwarded-For") or ""
+    for part in xff.split(","):
+        cand = part.strip()
+        if cand:
+            return cand[:64]
+    return (handler.client_address[0] if handler.client_address else "unknown")[:64]
+
+
+def _demo_allow(ip):
+    now = time.time()
+    day = time.strftime("%Y-%m-%d", time.gmtime(now))
+    with _DEMO_LOCK:
+        hits = [t for t in _DEMO_HITS.get(ip, []) if now - t < 60]
+        if len(hits) >= DEMO_RPM:
+            return (
+                False,
+                "Batas kecepatan mode uji coba tercapai. Tunggu sebentar atau gunakan API key sendiri di Settings.",
+            )
+        if _DEMO_TOTAL["day"] != day:
+            _DEMO_TOTAL["day"] = day
+            _DEMO_TOTAL["count"] = 0
+        key = (ip, day)
+        day_count = _DEMO_DAILY.get(key, 0)
+        if day_count >= DEMO_DAILY_PER_IP or _DEMO_TOTAL["count"] >= DEMO_DAILY_TOTAL:
+            return (
+                False,
+                "Kuota mode uji coba hari ini sudah habis. Tambahkan API key sendiri di Settings untuk melanjutkan.",
+            )
+        hits.append(now)
+        _DEMO_HITS[ip] = hits
+        _DEMO_DAILY[key] = day_count + 1
+        _DEMO_TOTAL["count"] += 1
+        if len(_DEMO_DAILY) > 5000:
+            for k in list(_DEMO_DAILY):
+                if k[1] != day:
+                    _DEMO_DAILY.pop(k, None)
+        return True, ""
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = "AIPocketDev/1.0"
 
@@ -377,6 +434,130 @@ class Handler(SimpleHTTPRequestHandler):
     def _is_proxy(self):
         path = self.path.split("?", 1)[0]
         return path == PROXY_PREFIX or path.startswith(PROXY_PREFIX + "/")
+
+    def _is_demo(self):
+        path = self.path.split("?", 1)[0]
+        return path == DEMO_PREFIX or path.startswith(DEMO_PREFIX + "/")
+
+    def _demo_json(self, status, obj, extra=None):
+        data = json.dumps(obj, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self._proxy_cors()
+        for k, v in (extra or {}).items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _demo(self, method):
+        path = self.path.split("?", 1)[0]
+        sub = path[len(DEMO_PREFIX) :] if path.startswith(DEMO_PREFIX) else path
+        if method == "GET" and sub in ("/v1/models", "/models"):
+            self._demo_json(
+                200,
+                {
+                    "object": "list",
+                    "data": [{"id": DEMO_MODEL, "object": "model", "owned_by": "demo"}],
+                },
+            )
+            return
+        if method != "POST" or sub not in ("/v1/chat/completions", "/chat/completions"):
+            self._demo_json(
+                404,
+                {"error": {"message": "Endpoint mode uji coba tidak tersedia.", "type": "demo_404"}},
+            )
+            return
+
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > DEMO_MAX_BODY:
+            self._demo_json(
+                413,
+                {
+                    "error": {
+                        "message": "Permintaan uji coba terlalu besar atau kosong.",
+                        "type": "demo_size",
+                    }
+                },
+            )
+            return
+        try:
+            incoming = json.loads(self.rfile.read(length).decode("utf-8"))
+        except Exception:
+            incoming = None
+        messages = incoming.get("messages") if isinstance(incoming, dict) else None
+        if not isinstance(messages, list) or not messages:
+            self._demo_json(
+                422,
+                {"error": {"message": "Format pesan uji coba tidak valid.", "type": "demo_format"}},
+            )
+            return
+
+        ip = _demo_client_ip(self)
+        ok, why = _demo_allow(ip)
+        if not ok:
+            extra = {"Retry-After": "60"} if "kecepatan" in why else None
+            self._demo_json(
+                429, {"error": {"message": why, "type": "demo_limit"}}, extra
+            )
+            return
+
+        payload = {"model": DEMO_MODEL, "messages": messages, "stream": False}
+        if DEMO_MAX_TOKENS > 0:
+            payload["max_tokens"] = DEMO_MAX_TOKENS
+        headers = {
+            "Content-Type": "application/json",
+            "Accept": "application/json",
+            "User-Agent": "AIPocketDemo/1.0",
+        }
+        if DEMO_KEY:
+            headers["Authorization"] = "Bearer " + DEMO_KEY
+        target = DEMO_UPSTREAM.rstrip("/") + "/chat/completions"
+        req = urllib.request.Request(
+            target, data=json.dumps(payload).encode(), headers=headers, method="POST"
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=DEMO_TIMEOUT) as r:
+                raw = r.read()
+                status = r.status
+        except urllib.error.HTTPError as e:
+            status = e.code
+            e.read(500)
+            sys.stderr.write("  demo chat -> upstream %s\n" % status)
+            msg = (
+                "Kuota layanan uji coba sedang penuh. Tambahkan API key sendiri di Settings."
+                if status == 429
+                else "Layanan uji coba sedang tidak tersedia. Tambahkan API key sendiri di Settings."
+            )
+            self._demo_json(
+                429 if status == 429 else 503,
+                {"error": {"message": msg, "type": "demo_unavailable"}},
+                {"Retry-After": "60"} if status == 429 else None,
+            )
+            return
+        except Exception as e:
+            sys.stderr.write("  demo chat -> gagal: %s\n" % e)
+            self._demo_json(
+                503,
+                {
+                    "error": {
+                        "message": "Layanan uji coba sedang tidak tersedia. Tambahkan API key sendiri di Settings.",
+                        "type": "demo_unavailable",
+                    }
+                },
+            )
+            return
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("X-AIPocket-Demo", "1")
+        self._proxy_cors()
+        self.end_headers()
+        self.wfile.write(raw)
+        sys.stderr.write("  demo chat -> %s (%s)\n" % (status, DEMO_MODEL))
 
     def _proxy_cors(self):
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -447,7 +628,7 @@ class Handler(SimpleHTTPRequestHandler):
         )
 
     def do_OPTIONS(self):
-        if self._is_proxy():
+        if self._is_demo() or self._is_proxy():
             self.send_response(204)
             self.send_header("Content-Length", "0")
             self._proxy_cors()
@@ -456,6 +637,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(501, "Unsupported method (%r)" % self.command)
 
     def do_POST(self):
+        if self._is_demo():
+            self._demo("POST")
+            return
         if self._is_proxy():
             self._proxy("POST")
             return
@@ -492,6 +676,9 @@ class Handler(SimpleHTTPRequestHandler):
         path = self.path.split("?")[0]
         if path == "/search":
             self._search()
+            return
+        if self._is_demo():
+            self._demo("GET")
             return
         if self._is_proxy():
             self._proxy("GET")
@@ -562,6 +749,8 @@ if __name__ == "__main__":
         print("  HP/LAN : http://%s:%d/" % (ip, PORT))
     print("  proxy  : /proxy/v1  ->  %s/v1" % UPSTREAM)
     print("           Base URL provider lewat proxy: http://<ip-pc>:%d/proxy/v1" % PORT)
+    print("  demo   : /demo/v1   ->  %s (model: %s)" % (DEMO_UPSTREAM, DEMO_MODEL))
+    print("           Base URL uji coba: /demo/v1")
     print("  search : /search?q=... -> %s (+ Wikipedia fallback)" % ", ".join(SEARX_URLS))
     print("  (Ctrl+C untuk stop)")
     sys.stdout.flush()

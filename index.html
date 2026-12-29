@@ -45,6 +45,11 @@
           <select id="chatModel" aria-label="Model chat"></select>
           <button class="mini" id="btnClear" title="Kosongkan sesi ini">Bersih</button>
         </div>
+        <div class="demo-note" id="demoNoteChat" hidden>
+          <b>Mode Uji Coba.</b> Model demo bawaan memiliki kualitas dan kecepatan terbatas. Untuk
+          hasil terbaik, tambahkan API key Anda sendiri di Settings. Jangan gunakan mode uji coba
+          untuk data pribadi atau rahasia.
+        </div>
         <div id="msgs"></div>
         <div class="attbar" id="attbar"></div>
         <div class="composer">
@@ -73,6 +78,10 @@
       <section class="view" id="viewImg">
         <div class="bar">
           <select id="imgModel" aria-label="Model gambar"></select>
+        </div>
+        <div class="demo-note" id="demoNoteImg" hidden>
+          <b>Mode Uji Coba.</b> Pembuatan gambar tidak tersedia di mode uji coba. Tambahkan API key
+          sendiri di Settings untuk memakai fitur gambar.
         </div>
         <div class="pane">
           <div>
@@ -168,6 +177,10 @@
           <button class="mini" id="btnRapatNew" title="Rapat baru">Baru</button>
         </div>
         <div class="pane" id="rapatSetup">
+          <div class="demo-note" id="demoNoteRapat" hidden>
+            <b>Mode Uji Coba.</b> Agent atau juri memakai model demo bawaan yang kualitasnya
+            terbatas. Untuk hasil rapat yang lebih baik, tambahkan API key Anda sendiri di Settings.
+          </div>
           <div>
             <div class="lbl">Topik</div>
             <input

@@ -57,7 +57,17 @@ function renderLogs() {
 function normBase(u) {
   let s = String(u || "").trim();
   if (!s) return "";
-  if (!/^https?:\/\//i.test(s)) s = "https://" + s;
+  if (s.startsWith("/") && !s.startsWith("//")) {
+    let origin = "http://127.0.0.1:8080";
+    try {
+      if (typeof location !== "undefined" && location.origin && location.origin !== "null") {
+        origin = location.origin;
+      }
+    } catch {}
+    s = origin + s;
+  } else if (!/^https?:\/\//i.test(s)) {
+    s = "https://" + s;
+  }
   return s.replace(/\/+$/, "");
 }
 const endpoint = (base, path) => normBase(base) + path;

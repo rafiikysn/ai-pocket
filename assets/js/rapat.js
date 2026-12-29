@@ -53,6 +53,7 @@ function saveRapatAgent(i, patch) {
   while (arr.length <= i) arr.push({ name: "", providerId: "", model: "" });
   Object.assign(arr[i], patch);
   saveCfg();
+  if (typeof renderDemoNotices === "function") renderDemoNotices();
 }
 
 function fillRapatModelSelect(sel, prov, model) {
@@ -1418,6 +1419,7 @@ function refreshRapatSetup() {
   if (w) w.checked = cfg.rapat.webSearch !== false;
   renderRapatAgentBox();
   renderRapatJudge();
+  if (typeof renderDemoNotices === "function") renderDemoNotices();
 }
 
 (function initRapat() {
@@ -1431,6 +1433,7 @@ function refreshRapatSetup() {
     cfg.rapat.judgeProviderId = pick[0];
     cfg.rapat.judgeModel = pick[1];
     saveCfg();
+    if (typeof renderDemoNotices === "function") renderDemoNotices();
   });
   rp$("btnRapatStart").addEventListener("click", startRapat);
   rp$("btnRapatSend").addEventListener("click", sendRapatMessage);

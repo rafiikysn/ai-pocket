@@ -1056,3 +1056,20 @@ body.norapat nav button[data-tab="rapat"] {
 #rapatOut {
   margin-top: 2px;
 }
+.demo-note {
+  margin: 8px 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--acc);
+  border-radius: 10px;
+  background: var(--quote-bg);
+  color: var(--quote-txt);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.demo-note b {
+  color: var(--txt);
+}
+.pane .demo-note {
+  margin: 0 0 12px;
+}

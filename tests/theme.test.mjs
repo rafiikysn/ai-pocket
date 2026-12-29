@@ -99,7 +99,7 @@ test("preferensi tersimpan dipakai sebelum render (tanpa kedip tema)", async () 
     await app.sleep(20);
     assert.equal(app.w.document.documentElement.dataset.theme, "light");
     assert.equal(app.w.eval("cfg.theme"), "light");
-    assert.equal(app.w.eval("activeProvider().name"), "Provider 1");
+    assert.equal(app.w.eval("activeProvider().name"), "Uji Coba");
   } finally {
     app.w.close();
   }

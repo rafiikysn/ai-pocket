@@ -270,7 +270,9 @@ function renderChat() {
     const row = el("div", "row a");
     const b = el("div", "bubble");
     b.innerHTML = renderMD(
-      "Halo! Atur **Base URL** dan **API Key** lewat ikon ⚙ di kanan atas, lalu mulai ngobrol."
+      isDemoProvider(activeProvider())
+        ? "Halo! **Mode Uji Coba** aktif — langsung ketik pesan untuk mencoba. Untuk hasil lebih baik, tambahkan **API Key** sendiri lewat ikon ⚙ di kanan atas."
+        : "Halo! Atur **Base URL** dan **API Key** lewat ikon ⚙ di kanan atas, lalu mulai ngobrol."
     );
     row.appendChild(b);
     msgsBox.appendChild(row);
