@@ -90,6 +90,7 @@ main {
   padding: 11px 12px;
   border-radius: 22px;
   line-height: 1.4;
+  overflow-y: hidden; /* scrollbar hanya muncul saat mencapai max-height */
 }
 .send {
   width: 44px;

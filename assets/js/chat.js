@@ -294,6 +294,9 @@ function renderChat() {
 
 function autoGrow() {
   chatInput.style.height = "auto";
-  chatInput.style.height = Math.min(chatInput.scrollHeight, 110) + "px";
+  const sh = chatInput.scrollHeight;
+  chatInput.style.height = Math.min(sh, 110) + "px";
+  // scrollbar internal hanya saat konten melebihi max-height (110px)
+  chatInput.style.overflowY = sh > 110 ? "auto" : "hidden";
 }
 chatInput.addEventListener("input", autoGrow);
