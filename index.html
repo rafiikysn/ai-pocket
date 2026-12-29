@@ -1,0 +1,375 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f1115" />
+    <meta name="color-scheme" content="dark" />
+    <meta
+      name="description"
+      content="AI Pocket — chat AI & bikin gambar OpenAI-compatible, jalan di browser HP. API key tersimpan lokal di perangkat."
+    />
+    <title>AI Pocket</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%AC%3C/text%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="assets/css/base.css" />
+    <link rel="stylesheet" href="assets/css/layout.css" />
+    <link rel="stylesheet" href="assets/css/chat.css" />
+    <link rel="stylesheet" href="assets/css/math.css" />
+    <link rel="stylesheet" href="assets/css/components.css" />
+  </head>
+  <body>
+    <div class="topbar">
+      <button class="iconbtn" id="btnDrawer" title="Daftar sesi" aria-label="Daftar sesi">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="#e8ecf3">
+          <path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z" />
+        </svg>
+      </button>
+      <div class="title" id="topTitle">Chat AI</div>
+      <button class="iconbtn" id="btnSettings" title="Pengaturan" aria-label="Pengaturan">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="#e8ecf3">
+          <path
+            d="M19.14 12.94a7.7 7.7 0 0 0 .05-.94 7.7 7.7 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.05.62-.05.94s.01.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.24 1.12-.56 1.62-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
+          />
+        </svg>
+      </button>
+    </div>
+
+    <main>
+      <!-- ══ TAB 1: CHAT ══ -->
+      <section class="view on" id="viewChat">
+        <div class="bar">
+          <select id="chatModel" aria-label="Model chat"></select>
+          <button class="mini" id="btnClear" title="Kosongkan sesi ini">Bersih</button>
+        </div>
+        <div id="msgs"></div>
+        <div class="attbar" id="attbar"></div>
+        <div class="composer">
+          <button class="attachbtn" id="btnAttach" aria-label="Lampirkan gambar atau file">
+            <svg viewBox="0 0 24 24">
+              <path
+                d="M16.5 6v11.5a4.5 4.5 0 0 1-9 0V5a3 3 0 0 1 6 0v11a1.5 1.5 0 0 1-3 0V6H9v10a3 3 0 0 0 6 0V5a4.5 4.5 0 0 0-9 0v12.5a6 6 0 0 0 12 0V6z"
+              />
+            </svg>
+          </button>
+          <input
+            id="fileChat"
+            type="file"
+            multiple
+            hidden
+            accept="image/*,text/*,.txt,.md,.markdown,.json,.csv,.log,.xml,.yaml,.yml,.js,.mjs,.ts,.tsx,.py,.html,.htm,.css,.sh,.c,.h,.cpp,.java,.kt,.go,.rs,.sql,.ini,.conf,.srt,.vtt,.php,.rb,.lua"
+          />
+          <textarea id="chatInput" rows="1" placeholder="Tulis pesan…"></textarea>
+          <button class="send" id="btnSend" aria-label="Kirim">
+            <svg viewBox="0 0 24 24"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" /></svg>
+          </button>
+        </div>
+      </section>
+
+      <!-- ══ TAB 2: IMAGE ══ -->
+      <section class="view" id="viewImg">
+        <div class="bar">
+          <select id="imgModel" aria-label="Model gambar"></select>
+        </div>
+        <div class="pane">
+          <div>
+            <div class="lbl">Prompt gambar</div>
+            <textarea
+              id="imgPrompt"
+              rows="3"
+              placeholder="Contoh: kucing oranye pakai kacamata hitam, gaya sinematik"
+            ></textarea>
+          </div>
+          <div class="grid2">
+            <div>
+              <div class="lbl">Ukuran</div>
+              <select id="imgSize">
+                <option value="1024x1024">1024 × 1024 (kotak)</option>
+                <option value="1024x1792">1024 × 1792 (potret)</option>
+                <option value="1792x1024">1792 × 1024 (lanskap)</option>
+                <option value="custom">Custom…</option>
+              </select>
+            </div>
+            <div>
+              <div class="lbl">Format</div>
+              <select id="imgFormat">
+                <option value="">Otomatis (default server)</option>
+                <option value="png">PNG</option>
+                <option value="jpeg">JPEG</option>
+                <option value="webp">WebP</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid2" id="customSizeRow" style="display: none">
+            <div>
+              <div class="lbl">Lebar (px)</div>
+              <input
+                id="imgW"
+                type="number"
+                inputmode="numeric"
+                min="64"
+                max="4096"
+                step="8"
+                placeholder="1024"
+              />
+            </div>
+            <div>
+              <div class="lbl">Tinggi (px)</div>
+              <input
+                id="imgH"
+                type="number"
+                inputmode="numeric"
+                min="64"
+                max="4096"
+                step="8"
+                placeholder="1024"
+              />
+            </div>
+          </div>
+          <div class="hint">
+            Format dikirim ke server sebagai <code>output_format</code> (mis. gpt-image-1). Kalau
+            server menolak, pilih Otomatis. Saat Download, gambar tetap dikonversi ke format yang
+            dipilih.
+          </div>
+          <div>
+            <div class="lbl">
+              Gambar referensi (opsional — untuk edit / modif gambar yang di-upload)
+            </div>
+            <div class="refbox">
+              <button
+                class="btn ghost"
+                id="btnPickImg"
+                style="flex: 0 0 auto; width: auto; padding: 10px 14px"
+              >
+                + Pilih gambar
+              </button>
+              <input id="fileImg" type="file" hidden accept="image/*" />
+              <span class="rname" id="refName">Belum ada gambar</span>
+            </div>
+            <div id="refPrev"></div>
+          </div>
+          <button class="btn" id="btnGen">Generate</button>
+          <div id="imgOut"></div>
+        </div>
+      </section>
+    </main>
+
+    <nav>
+      <button class="on" data-tab="chat">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"
+          />
+        </svg>
+        Chat AI
+      </button>
+      <button data-tab="img">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"
+          />
+        </svg>
+        Bikin Gambar
+      </button>
+    </nav>
+
+    <!-- ══ SETTINGS SHEET ══ -->
+    <div class="sheet" id="sheet">
+      <div class="mask" data-close="1"></div>
+      <div class="panel">
+        <div class="hd">
+          <h2>Pengaturan</h2>
+          <button class="iconbtn" data-close="1" aria-label="Tutup">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="#e8ecf3">
+              <path
+                d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="bd">
+          <div class="sec">
+            <h3>Fitur</h3>
+            <label class="switch">
+              <span class="stxt"
+                ><b>Bikin Gambar (Image Gen)</b
+                ><span>Tampilkan tab Bikin Gambar di navigasi bawah</span></span
+              >
+              <input type="checkbox" id="setImgEnabled" />
+            </label>
+            <div class="hint" id="imgFlagHint">Tab Bikin Gambar sedang tersembunyi.</div>
+          </div>
+
+          <div class="sec">
+            <h3>Koneksi</h3>
+            <div class="field">
+              <div class="lbl">Base URL</div>
+              <input
+                id="setBase"
+                type="url"
+                inputmode="url"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+                placeholder="https://api.openai.com/v1"
+              />
+              <div class="hint" id="epPreview">Endpoint: —</div>
+            </div>
+            <div class="field">
+              <div class="lbl">API Key</div>
+              <div class="pwrap">
+                <input
+                  id="setKey"
+                  type="password"
+                  autocomplete="off"
+                  autocapitalize="off"
+                  spellcheck="false"
+                  placeholder="sk-…"
+                />
+                <button id="btnEye" aria-label="Lihat API key">
+                  <svg viewBox="0 0 24 24" width="20" height="20" fill="#8b95a7">
+                    <path
+                      d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"
+                    />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div class="hint">
+              Data hanya disimpan di localStorage browser HP ini. Permintaan dikirim cuma ke Base
+              URL di atas.
+            </div>
+          </div>
+
+          <div class="sec">
+            <h3>System Prompt</h3>
+            <textarea
+              id="setSys"
+              rows="4"
+              placeholder="Misal: Kamu asisten yang ramah dan menjawab singkat."
+            ></textarea>
+          </div>
+
+          <div class="sec">
+            <h3>Model Chat</h3>
+            <div class="addrow">
+              <input
+                id="newChatModel"
+                placeholder="nama model, mis. gpt-4o-mini"
+                autocapitalize="off"
+                autocorrect="off"
+                spellcheck="false"
+              />
+              <button id="addChatModel" aria-label="Tambah model chat">+</button>
+            </div>
+            <div class="chips" id="chatModelList"></div>
+          </div>
+
+          <div id="imgSettings">
+            <div class="sec">
+              <h3>Model Gambar</h3>
+              <div class="addrow">
+                <input
+                  id="newImgModel"
+                  placeholder="nama model, mis. dall-e-3"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                />
+                <button id="addImgModel" aria-label="Tambah model gambar">+</button>
+              </div>
+              <div class="chips" id="imgModelList"></div>
+              <div class="field" style="margin-top: 14px">
+                <div class="lbl">Cara kirim gambar referensi (edit gambar)</div>
+                <select id="setImgMode">
+                  <option value="auto">
+                    Otomatis — coba /images/generations lalu /images/edits
+                  </option>
+                  <option value="gen">Selalu /images/generations + field "image"</option>
+                  <option value="edit">Selalu /images/edits (multipart)</option>
+                </select>
+                <div class="hint">
+                  Server OpenAI-compatible beda-beda: ada yang menerima gambar di body JSON
+                  <code>generations</code>, ada yang lewat endpoint <code>edits</code> multipart.
+                  Mode Otomatis mencoba keduanya.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sec">
+            <h3>Log debug</h3>
+            <div class="hint" style="margin-top: 0">
+              Catatan aktivitas &amp; error aplikasi (API Key disamarkan). Dipakai buat lapor bug —
+              nggak ngaruh ke tampilan chat.
+            </div>
+            <div class="btnrow">
+              <button class="btn ghost" id="btnLogCopy">Salin log</button>
+              <button class="btn ghost" id="btnLogClear">Hapus log</button>
+            </div>
+            <pre class="logbox" id="logView">(belum ada log)</pre>
+          </div>
+
+          <button class="btn" id="btnSave">Simpan</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ══ DRAWER SESI (kiri, gaya DeepSeek/ChatGPT) ══ -->
+    <div class="drawer" id="drawer">
+      <div class="dback" data-close="1"></div>
+      <aside class="dpanel" role="dialog" aria-label="Daftar sesi">
+        <div class="dhead">
+          <h2>Sesi</h2>
+          <button class="iconbtn" data-close="1" aria-label="Tutup">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="#e8ecf3">
+              <path
+                d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+              />
+            </svg>
+          </button>
+        </div>
+        <div class="dnew">
+          <button class="btn" id="btnNewSession">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="#fff">
+              <path d="M19 11h-6V5h-2v6H5v2h6v6h2v-6h6z" />
+            </svg>
+            Chat Baru
+          </button>
+        </div>
+        <div class="dlist" id="dlist"></div>
+        <div class="dfoot">
+          Semua sesi tersimpan di browser HP ini. Ketuk ⋯ untuk ganti nama / hapus.
+        </div>
+      </aside>
+    </div>
+
+    <!-- ══ MENU AKSI SESI (bottom sheet) ══ -->
+    <div class="acts" id="sessMenu">
+      <div class="aback" data-close="1"></div>
+      <div class="abox">
+        <div class="atitle" id="sessMenuTitle">Sesi</div>
+        <button class="abtn" id="actRename">Ganti nama</button>
+        <button class="abtn danger" id="actDelete">Hapus sesi</button>
+        <button class="abtn cancel" data-close="1">Batal</button>
+      </div>
+    </div>
+
+    <div id="toast"><div class="t"></div></div>
+
+    <script defer src="assets/js/config.js"></script>
+    <script defer src="assets/js/dom.js"></script>
+    <script defer src="assets/js/log.js"></script>
+    <script defer src="assets/js/math.js"></script>
+    <script defer src="assets/js/markdown.js"></script>
+    <script defer src="assets/js/navigation.js"></script>
+    <script defer src="assets/js/settings.js"></script>
+    <script defer src="assets/js/chat.js"></script>
+    <script defer src="assets/js/sessions.js"></script>
+    <script defer src="assets/js/composer.js"></script>
+    <script defer src="assets/js/image.js"></script>
+    <script defer src="assets/js/main.js"></script>
+  </body>
+</html>

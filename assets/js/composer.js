@@ -1,0 +1,134 @@
+"use strict";
+
+async function sendChat() {
+  const sess = curSession();
+  const sid = sess.id;
+  if (busy.has(sid)) return;
+
+  const text = chatInput.value.trim();
+  if (!text && !pending.length) return;
+
+  if (!cfg.baseUrl) {
+    toast("Base URL belum diatur. Buka Pengaturan.");
+    return;
+  }
+  if (!cfg.apiKey) {
+    toast("API Key belum diatur. Buka Pengaturan.");
+    return;
+  }
+
+  const msgs = sess.messages; // array milik sesi ini (bukan global chat)
+  const isCurrent = () => sessions.includes(sess) && curId === sid;
+
+  busy.add(sid);
+  updateSendState();
+
+  const atts = pending.slice();
+  pending = [];
+  renderAttbar();
+
+  msgs.push({ role: "user", content: text, atts: atts });
+  saveStore(sess);
+  chatInput.value = "";
+  autoGrow();
+  renderChat();
+
+  const messages = [];
+  if (cfg.system.trim()) messages.push({ role: "system", content: cfg.system.trim() });
+  msgs.slice(-40).forEach((m) => messages.push({ role: m.role, content: outgoingContent(m) }));
+
+  const url = endpoint(cfg.baseUrl, "/chat/completions");
+  const t0 = performance.now();
+  log(
+    "chat",
+    "→ " +
+      cfg.curChat +
+      " · " +
+      messages.length +
+      " pesan" +
+      (atts.length ? " · " + atts.length + " lampiran" : "")
+  );
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + cfg.apiKey,
+      },
+      body: JSON.stringify({ model: cfg.curChat, messages: messages }),
+    });
+
+    if (!res.ok) throw new Error(await readError(res));
+
+    let data;
+    try {
+      data = await res.json();
+    } catch {
+      throw new Error(
+        "Respons bukan JSON valid — Base URL kemungkinan salah atau server bukan OpenAI-compatible."
+      );
+    }
+
+    const choice = data && data.choices && data.choices[0];
+    const content = choice && ((choice.message && choice.message.content) || choice.text);
+
+    if (typeof content !== "string" || !content.trim()) {
+      const em = data && data.error && (data.error.message || data.error);
+      throw new Error(em || "Respons kosong dari model. Cek nama model di Pengaturan.");
+    }
+
+    if (!sessions.includes(sess)) {
+      toast("Sesi ini sudah dihapus — balasan dari server dibuang.");
+      log("chat", "← balasan masuk tapi sesi sudah dihapus (dibuang)", "warn");
+      return;
+    }
+    log(
+      "chat",
+      "← 200 · " + Math.round(performance.now() - t0) + " ms · " + content.length + " char"
+    );
+    msgs.push({ role: "assistant", content: content });
+    saveStore(sess);
+    if (isCurrent()) renderChat();
+    else toast('Balasan masuk di sesi "' + (sess.title || "Sesi baru") + '".', "ok");
+  } catch (err) {
+    let msg = err && err.message ? err.message : String(err);
+    if (err instanceof TypeError) {
+      msg =
+        "Tidak bisa terhubung ke server — cek Base URL, koneksi, atau CORS server. (" + url + ")";
+    }
+    // kirim gagal → tarik kembali pesan terakhir supaya bisa di-edit & dikirim ulang
+    if (sessions.includes(sess)) {
+      const last = msgs[msgs.length - 1];
+      if (last && last.role === "user") {
+        msgs.pop();
+        saveStore(sess);
+        if (isCurrent()) {
+          renderChat();
+          if (!chatInput.value.trim()) {
+            chatInput.value = last.content || "";
+            autoGrow();
+          }
+          if (last.atts && last.atts.length) {
+            pending = last.atts.concat(pending);
+            renderAttbar();
+          }
+        }
+      }
+    }
+    toast("Error: " + msg);
+    log("chat", "✖ " + msg, "err");
+  } finally {
+    busy.delete(sid);
+    updateSendState();
+    if (isCurrent()) renderChat();
+  }
+}
+
+btnSend.addEventListener("click", sendChat);
+chatInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendChat();
+  }
+});

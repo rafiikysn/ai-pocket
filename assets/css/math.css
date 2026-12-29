@@ -1,0 +1,177 @@
+/* rumus (LaTeX ringan) */
+.bubble .math {
+  font-family: "Cambria Math", "STIX Two Math", Georgia, "Times New Roman", serif;
+  font-style: normal;
+  white-space: nowrap;
+}
+.bubble .math sub {
+  font-size: 0.72em;
+  vertical-align: -0.25em;
+}
+.bubble .math sup {
+  font-size: 0.72em;
+  vertical-align: 0.55em;
+}
+.bubble .math .frc {
+  display: inline-block;
+  vertical-align: middle;
+  text-align: center;
+  margin: 0 0.2em;
+  line-height: 1.15;
+}
+.bubble .math .fnum {
+  display: block;
+  padding: 0 0.25em;
+  border-bottom: 1px solid currentColor;
+}
+.bubble .math .fden {
+  display: block;
+  padding: 0 0.25em;
+}
+.bubble .math .sqt {
+  display: inline-block;
+  vertical-align: middle;
+}
+.bubble .math .sqt > sup {
+  font-size: 0.55em;
+}
+.bubble .math .srad {
+  border-top: 1px solid currentColor;
+  padding: 0 0.12em;
+}
+.bubble .math .mwrap {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+}
+.bubble .math .mdel {
+  font-size: 1.3em;
+  line-height: 1;
+  padding: 0 0.06em;
+  font-weight: 300;
+}
+.bubble .math .mtable {
+  display: inline-table;
+  border-collapse: collapse;
+  vertical-align: middle;
+  margin: 0 0.12em;
+}
+.bubble .math .mrow {
+  display: table-row;
+}
+.bubble .math .mcell {
+  display: table-cell;
+  padding: 2px 6px;
+  text-align: center;
+  vertical-align: middle;
+}
+.bubble .math .malign .mcell {
+  padding: 2px 3px;
+}
+.bubble .math .malign .mcell.mr {
+  text-align: right;
+}
+.bubble .math .malign .mcell.ml {
+  text-align: left;
+}
+.bubble .math .binom {
+  display: inline-flex;
+  flex-direction: column;
+  vertical-align: middle;
+  line-height: 1.15;
+  text-align: center;
+  margin: 0 0.1em;
+}
+.bubble .math .ovl {
+  text-decoration: overline;
+}
+.bubble .math .unl {
+  text-decoration: underline;
+}
+.bubble .math .boxed {
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  padding: 1px 4px;
+}
+.bubble .math .acc {
+  display: inline-block;
+}
+.bubble .math .mop {
+  font-style: normal;
+  padding-right: 0.15em;
+}
+.bubble .mathdisp {
+  display: block;
+  overflow-x: auto;
+  text-align: center;
+  margin: 10px 0;
+  padding: 8px 6px;
+  background: #0b0e13;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 16px;
+  white-space: normal;
+}
+.bubble .mathdisp * {
+  white-space: nowrap;
+}
+.bubble details.think {
+  margin: 6px 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #12161d;
+  padding: 4px 10px;
+}
+.bubble details.think > summary {
+  font-size: 12px;
+  color: var(--mut);
+  cursor: pointer;
+  padding: 4px 0;
+  outline: none;
+}
+.bubble details.think[open] > summary {
+  margin-bottom: 6px;
+}
+.bubble details.think .mdp {
+  font-size: 13px;
+  color: #b7c0cf;
+}
+.copybtn {
+  margin-top: 8px;
+  display: block;
+  font-size: 12px;
+  color: var(--mut);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+.copybtn:active {
+  color: var(--txt);
+  border-color: var(--acc);
+}
+.dots span {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 3px;
+  border-radius: 50%;
+  background: var(--mut);
+  animation: bl 1.2s infinite;
+}
+.dots span:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.dots span:nth-child(3) {
+  animation-delay: 0.4s;
+}
+@keyframes bl {
+  0%,
+  80%,
+  100% {
+    opacity: 0.25;
+  }
+  40% {
+    opacity: 1;
+  }
+}
