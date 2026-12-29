@@ -135,30 +135,157 @@ function renderRapatJudge() {
   }
 }
 
-/* ── Riwayat ────────────────────────────────────────────── */
-function renderRapatSelect() {
-  const sel = rp$("rapatView");
-  if (!sel) return;
-  sel.innerHTML = "";
-  const fresh = el("option", null, "(Rapat baru)");
-  fresh.value = "";
-  sel.appendChild(fresh);
-  rapats.forEach((r) => {
-    const label = rapatDate(r.createdAt) + " · " + (r.topic || "Tanpa topik").slice(0, 40);
-    const o = el("option", null, label);
-    o.value = r.id;
-    sel.appendChild(o);
+/* ── Manajemen sesi rapat (drawer, sama seperti chat) ───── */
+const rapatDrawer = rp$("rapatDrawer");
+const rapatSessMenu = rp$("rapatSessMenu");
+let rapatMenuId = null;
+
+function guardRapatBusy() {
+  if (!rapatRunning) return false;
+  toast("Rapat sedang berjalan — tekan Stop dulu.");
+  return true;
+}
+
+function updateRapatBar() {
+  const label = rp$("rapatPickLabel");
+  if (!label) return;
+  const r = rapats.find((x) => x.id === curRapatId);
+  label.textContent = r ? rapatTitleOf(r) : "Rapat baru";
+}
+
+function rapatGroup(ts) {
+  return typeof sessionGroup === "function" ? sessionGroup(ts) : "Sesi";
+}
+
+function renderRapatDrawer() {
+  const list = rp$("rapatDlist");
+  if (!list) return;
+  list.innerHTML = "";
+  const newBtn = rp$("btnRapatNewSession");
+  if (newBtn) newBtn.disabled = rapatRunning;
+  const arr = rapats.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  let group = "";
+  arr.forEach((r) => {
+    const g = rapatGroup(r.updatedAt);
+    if (g !== group) {
+      group = g;
+      list.appendChild(el("div", "dgroup", g));
+    }
+    const row = el("div", "ditem" + (r.id === curRapatId ? " on" : ""));
+    const txt = el("div", "dtxt");
+    txt.appendChild(el("div", "dtitle", rapatTitleOf(r)));
+    const ok = r.steps.filter((x) => x && x.text).length;
+    const meta = r.status === "running" ? "berjalan…" : ok + " jawaban · " + rapatDate(r.updatedAt);
+    txt.appendChild(el("div", "dmeta", meta));
+    row.appendChild(txt);
+
+    const more = el("button", "dmore", "⋯");
+    more.setAttribute("aria-label", "Opsi rapat " + rapatTitleOf(r));
+    more.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (guardRapatBusy()) return;
+      openRapatMenu(r.id);
+    });
+    row.appendChild(more);
+
+    row.addEventListener("click", () => {
+      if (guardRapatBusy()) return;
+      switchRapat(r.id);
+      closeRapatDrawer();
+    });
+    list.appendChild(row);
   });
-  sel.value = curRapatId && rapats.some((r) => r.id === curRapatId) ? curRapatId : "";
+  if (!arr.length) list.appendChild(el("div", "empty", "Belum ada rapat."));
+}
+
+function openRapatDrawer() {
+  renderRapatDrawer();
+  rapatDrawer.classList.add("on");
+}
+function closeRapatDrawer() {
+  rapatDrawer.classList.remove("on");
+  closeRapatMenu();
+}
+function openRapatMenu(id) {
+  const r = rapats.find((x) => x.id === id);
+  if (!r) return;
+  rapatMenuId = id;
+  rp$("rapatMenuTitle").textContent = rapatTitleOf(r);
+  rapatSessMenu.classList.add("on");
+}
+function closeRapatMenu() {
+  rapatSessMenu.classList.remove("on");
+  rapatMenuId = null;
 }
 
 function showRapatSetup() {
-  if (rapatRunning) return;
+  if (guardRapatBusy()) return;
   activeRapat = null;
   curRapatId = null;
   rp$("rapatSetup").style.display = "";
   rp$("rapatRun").style.display = "none";
-  renderRapatSelect();
+  updateRapatBar();
+}
+
+function switchRapat(id) {
+  if (guardRapatBusy()) return;
+  const r = rapats.find((x) => x.id === id);
+  if (!r) return;
+  curRapatId = r.id;
+  activeRapat = r;
+  saveRapats();
+  renderRapatRun(r);
+  updateRapatBar();
+}
+
+function newRapatSession() {
+  if (guardRapatBusy()) return;
+  rp$("rapatTopic").value = "";
+  rp$("rapatQuestion").value = "";
+  rp$("rapatManual").value = "";
+  showRapatSetup();
+  saveRapats();
+  closeRapatDrawer();
+}
+
+function renameRapat(id, name) {
+  if (guardRapatBusy()) return;
+  const r = rapats.find((x) => x.id === id);
+  if (!r) return;
+  const clean = String(name || "")
+    .trim()
+    .slice(0, 80);
+  r.title = clean || rapatTitleOf({ topic: r.topic, question: r.question });
+  saveRapats();
+  renderRapatDrawer();
+  updateRapatBar();
+  toast("Nama rapat diperbarui.", "ok");
+}
+
+function deleteRapat(id) {
+  if (guardRapatBusy()) return;
+  const r = rapats.find((x) => x.id === id);
+  if (!r) return;
+  if (!confirm('Hapus rapat "' + rapatTitleOf(r) + '"? Semua jawaban dan sumbernya ikut hilang.'))
+    return;
+
+  rapats = rapats.filter((x) => x.id !== id);
+  if (id === curRapatId || !rapats.some((x) => x.id === curRapatId)) {
+    const next = rapats.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+    if (next) {
+      curRapatId = next.id;
+      activeRapat = next;
+    } else {
+      curRapatId = null;
+      activeRapat = null;
+    }
+  }
+  saveRapats();
+  if (curRapatId) renderRapatRun(rapats.find((x) => x.id === curRapatId));
+  else showRapatSetup();
+  updateRapatBar();
+  renderRapatDrawer();
+  toast("Rapat dihapus.", "ok");
 }
 
 /* ── Sumber ─────────────────────────────────────────────── */
@@ -601,10 +728,12 @@ function renderRapatRun(rapat) {
 
 function updateRapatRunningUi() {
   const disable = rapatRunning;
-  ["rapatAgents", "rapatRounds", "rapatView", "btnRapatNew", "btnRapatStart"].forEach((id) => {
-    const n = rp$(id);
-    if (n) n.disabled = disable;
-  });
+  ["rapatAgents", "rapatRounds", "btnRapatNew", "btnRapatStart", "btnRapatNewSession"].forEach(
+    (id) => {
+      const n = rp$(id);
+      if (n) n.disabled = disable;
+    }
+  );
 }
 
 /* ── Jalankan rapat ─────────────────────────────────────── */
@@ -664,10 +793,10 @@ async function startRapat() {
   rapat.judge = { providerId: judgeProv.id, providerName: judgeProv.name, model: judgeModel };
   rapat.status = "running";
   rapats.unshift(rapat);
-  if (rapats.length > 20) rapats.length = 20;
+  if (rapats.length > MAX_RAPATS) rapats.length = MAX_RAPATS;
   curRapatId = rapat.id;
   activeRapat = rapat;
-  renderRapatSelect();
+  updateRapatBar();
   renderRapatRun(rapat);
 
   rapatRunning = true;
@@ -782,6 +911,7 @@ async function startRapat() {
         log("rapat", "Juri gagal: " + rapat.verdictError, "warn");
       }
       jc.remove();
+      rapat.updatedAt = Date.now();
       renderVerdict(rapat);
       const counts = {
         ok: rapat.steps.filter((s) => s.text).length,
@@ -874,18 +1004,21 @@ function refreshRapatSetup() {
     if (rapatAbort) rapatAbort.abort();
   });
   rp$("btnRapatClose").addEventListener("click", () => showRapatSetup());
-  rp$("btnRapatNew").addEventListener("click", () => showRapatSetup());
-  rp$("rapatView").addEventListener("change", (e) => {
-    const id = e.target.value;
-    if (!id) {
-      showRapatSetup();
-      return;
-    }
+  rp$("btnRapatNew").addEventListener("click", newRapatSession);
+  rp$("btnRapatDrawer").addEventListener("click", openRapatDrawer);
+  rp$("btnRapatNewSession").addEventListener("click", newRapatSession);
+  rp$("rapatActRename").addEventListener("click", () => {
+    const id = rapatMenuId;
     const r = rapats.find((x) => x.id === id);
+    closeRapatMenu();
     if (!r) return;
-    curRapatId = r.id;
-    activeRapat = r;
-    renderRapatRun(r);
+    const v = prompt("Nama rapat:", rapatTitleOf(r));
+    if (v !== null) renameRapat(id, v);
+  });
+  rp$("rapatActDelete").addEventListener("click", () => {
+    const id = rapatMenuId;
+    closeRapatMenu();
+    if (id) deleteRapat(id);
   });
 
   rapats.forEach((r) => {
@@ -895,6 +1028,10 @@ function refreshRapatSetup() {
     }
   });
   refreshRapatSetup();
-  renderRapatSelect();
+  const last = rapats.find((x) => x.id === curRapatId);
+  if (last) renderRapatRun(last);
+  else showRapatSetup();
+  updateRapatBar();
+  renderRapatDrawer();
   saveRapats();
 })();

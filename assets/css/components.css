@@ -684,6 +684,35 @@ body.norapat nav button[data-tab="rapat"] {
 }
 
 /* ── rapat multi-agent ── */
+.bar .rapatpick {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--txt);
+  font-size: 14px;
+  text-align: left;
+}
+.bar .rapatpick svg {
+  flex: 0 0 auto;
+  color: var(--mut);
+}
+.rapatpick-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bar .mini:disabled,
+.bar .rapatpick:disabled {
+  opacity: 0.55;
+}
 #viewRapat .pane {
   gap: 12px;
 }

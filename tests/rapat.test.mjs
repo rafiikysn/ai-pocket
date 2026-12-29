@@ -271,16 +271,22 @@ test("rapat: cari sumber web → debat non-streaming → sitasi dicek → juri �
   assert.ok(!logText.includes("sk-lokal-uji"));
   assert.ok(!logText.includes("tvly-lokal-uji"));
 
-  // riwayat bisa dibuka lagi & mode baru mengosongkan tampilan
-  assert.equal(d.querySelectorAll("#rapatView option").length, 2);
-  const rid = stored.list[0].id;
+  // sesi bisa dibuka lagi lewat drawer, seperti chat
+  assert.equal($("#rapatPickLabel").textContent, "Bentuk telur");
   click("#btnRapatClose");
   assert.equal($("#rapatSetup").style.display, "");
-  setVal("#rapatView", rid);
+  assert.equal($("#rapatPickLabel").textContent, "Rapat baru");
+  click("#btnRapatDrawer");
+  assert.equal($("#rapatDrawer").classList.contains("on"), true);
+  assert.equal(d.querySelectorAll("#rapatDlist .ditem").length, 1);
+  assert.match(d.querySelector("#rapatDlist .dtitle").textContent, /Bentuk telur/);
+  click("#rapatDlist .ditem");
+  assert.equal($("#rapatDrawer").classList.contains("on"), false);
   assert.equal($("#rapatRun").style.display, "");
   assert.equal(d.querySelectorAll("#rapatSteps .stepcard").length, 2);
   assert.equal(d.querySelectorAll("#rapatOut .stepcard.verdict").length, 1);
   assert.equal($("#btnRapatStop").style.display, "none");
+  assert.equal($("#rapatPickLabel").textContent, "Bentuk telur");
 });
 
 test("rapat: sumber manual saja, tanpa Tavily, tombol Stop menghentikan dan membersihkan kartu pending", async () => {
@@ -320,6 +326,14 @@ test("rapat: sumber manual saja, tanpa Tavily, tombol Stop menghentikan dan memb
     true
   );
   assert.equal($("#btnRapatStop").style.display, "");
+  assert.equal($("#btnRapatNew").disabled, true);
+  assert.equal($("#btnRapatNewSession").disabled, true);
+  click("#btnRapatDrawer");
+  assert.equal($("#rapatPickLabel").textContent, "Kebijakan");
+  click("#rapatDlist .ditem");
+  assert.match(a.toastTxt(), /sedang berjalan/);
+  assert.equal($("#rapatDrawer").classList.contains("on"), true);
+  click("#rapatDrawer .dback");
   const agentCall = reqs.find((r) => /chat\/completions$/.test(r.url));
   assert.ok(agentCall);
   assert.match(agentCall.body.messages[1].content, /\[S1\] WHO — https:\/\/who\.int\/laporan/);
@@ -414,4 +428,98 @@ test("rapat: fetch gagal jaringan menampilkan pesan CORS/CSRF + URL, bukan 'Fail
   assert.match(logText, /CORS\/CSRF/);
   assert.equal(w.eval("rapats[0].status"), "error");
   aborted = true;
+});
+
+test("manajemen sesi rapat: daftar drawer, pindah, ganti nama, hapus, rapat baru", async () => {
+  const fetchMock = async (url, init) => {
+    const body = JSON.parse(init.body);
+    const isJudge = /JURI/.test(body.messages[0].content);
+    return jsonRes({
+      choices: [
+        {
+          message: {
+            role: "assistant",
+            content: isJudge ? "## Keputusan\nOke [S1]." : "Argumen [S1].",
+          },
+        },
+      ],
+    });
+  };
+  const a = boot({ fetch: fetchMock });
+  await a.sleep(25);
+  const { $, d, click, setVal, setChecked, w } = a;
+  w.prompt = () => "Rapat Dua (rename)";
+  w.confirm = () => true;
+
+  async function buatRapat(topic, question) {
+    setVal("#rapatTopic", topic);
+    setVal("#rapatQuestion", question);
+    click("#btnRapatStart");
+    assert.equal(await waitFor(a, "rapatRunning === false"), true);
+    await a.sleep(20);
+  }
+  async function bukaDrawer() {
+    click("#btnRapatDrawer");
+    assert.equal($("#rapatDrawer").classList.contains("on"), true);
+  }
+
+  click('nav button[data-tab="rapat"]');
+  setVal("#rapatAgents", "2");
+  setVal("#rapatRounds", "1");
+  setChecked("#rapatWebSearch", false);
+  await buatRapat("Rapat Satu", "Pertanyaan satu?");
+  assert.equal(w.eval("rapats.length"), 1);
+  assert.equal($("#rapatPickLabel").textContent, "Rapat Satu");
+
+  click("#btnRapatClose");
+  click("#btnRapatNew");
+  assert.equal($("#rapatTopic").value, "");
+  await buatRapat("Rapat Dua", "Pertanyaan dua?");
+  assert.equal(w.eval("rapats.length"), 2);
+  assert.equal($("#rapatPickLabel").textContent, "Rapat Dua");
+
+  await bukaDrawer();
+  const rows = d.querySelectorAll("#rapatDlist .ditem");
+  assert.equal(rows.length, 2);
+  assert.equal(rows[0].querySelector(".dtitle").textContent, "Rapat Dua");
+  assert.equal(rows[1].querySelector(".dtitle").textContent, "Rapat Satu");
+  assert.equal(rows[0].classList.contains("on"), true);
+
+  // pindah ke sesi lain
+  rows[1].dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+  assert.equal($("#rapatDrawer").classList.contains("on"), false);
+  assert.equal($("#rapatRunTopic").textContent, "Rapat Satu");
+  assert.equal($("#rapatPickLabel").textContent, "Rapat Satu");
+
+  // ganti nama Rapat Dua lewat menu ⋯
+  await bukaDrawer();
+  d.querySelectorAll("#rapatDlist .dmore")[0].dispatchEvent(
+    new w.MouseEvent("click", { bubbles: true })
+  );
+  assert.equal($("#rapatSessMenu").classList.contains("on"), true);
+  assert.equal($("#rapatMenuTitle").textContent, "Rapat Dua");
+  click("#rapatActRename");
+  await a.sleep(10);
+  assert.equal(w.eval("rapats.find(r => r.topic === 'Rapat Dua').title"), "Rapat Dua (rename)");
+
+  // hapus sesi yang sedang dibuka ("Rapat Satu") → lanjut ke sesi tersisa
+  await bukaDrawer();
+  d.querySelectorAll("#rapatDlist .dmore")[1].dispatchEvent(
+    new w.MouseEvent("click", { bubbles: true })
+  );
+  click("#rapatActDelete");
+  await a.sleep(10);
+  assert.equal(w.eval("rapats.length"), 1);
+  assert.equal($("#rapatPickLabel").textContent, "Rapat Dua (rename)");
+  assert.equal($("#rapatRunTopic").textContent, "Rapat Dua");
+
+  // hapus sesi terakhir → kembali ke form kosong
+  await bukaDrawer();
+  click("#rapatDlist .dmore");
+  click("#rapatActDelete");
+  await a.sleep(10);
+  assert.equal(w.eval("rapats.length"), 0);
+  assert.equal($("#rapatSetup").style.display, "");
+  assert.equal($("#rapatPickLabel").textContent, "Rapat baru");
+  assert.match(d.querySelector("#rapatDlist").textContent, /Belum ada rapat/);
 });

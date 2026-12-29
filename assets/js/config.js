@@ -322,23 +322,48 @@ function pruneEmpty(keepId) {
 }
 
 /* ── Riwayat rapat ───────────────────────────────────────── */
+const MAX_RAPATS = 20;
 let rapats = [];
 let curRapatId = null;
+
+function rapatTitleOf(r) {
+  const t = r && typeof r.title === "string" ? r.title.trim() : "";
+  if (t) return t;
+  const topic = r && typeof r.topic === "string" ? r.topic.trim() : "";
+  if (topic) return topic.slice(0, 80);
+  const q = r && typeof r.question === "string" ? r.question.trim() : "";
+  return (q || "Rapat baru").slice(0, 80);
+}
 
 (function loadRapats() {
   const saved = loadJSON(RAPAT_KEY, null);
   if (saved && Array.isArray(saved.list)) {
     rapats = saved.list
       .filter((r) => r && typeof r.id === "string" && Array.isArray(r.steps))
-      .slice(0, 20);
+      .slice(0, MAX_RAPATS)
+      .map((r) => ({
+        ...r,
+        title: rapatTitleOf(r),
+        createdAt: r.createdAt || Date.now(),
+        updatedAt: r.updatedAt || r.createdAt || Date.now(),
+        topic: typeof r.topic === "string" ? r.topic : "",
+        question: typeof r.question === "string" ? r.question : "",
+        sources: Array.isArray(r.sources) ? r.sources : [],
+        steps: r.steps.filter((x) => x && typeof x === "object"),
+        verdict: typeof r.verdict === "string" ? r.verdict : null,
+        status: r.status || "done",
+      }));
     curRapatId = rapats.some((r) => r.id === saved.currentId) ? saved.currentId : null;
   }
 })();
 
 function newRapatObj(topic, question) {
+  const now = Date.now();
   return {
-    id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-    createdAt: Date.now(),
+    id: "r" + now.toString(36) + Math.random().toString(36).slice(2, 6),
+    createdAt: now,
+    updatedAt: now,
+    title: rapatTitleOf({ topic: topic, question: question }),
     topic: String(topic || "").slice(0, 120),
     question: String(question || "").slice(0, 2000),
     sources: [],
@@ -352,7 +377,7 @@ function saveRapats() {
   try {
     localStorage.setItem(
       RAPAT_KEY,
-      JSON.stringify({ currentId: curRapatId, list: rapats.slice(0, 20) })
+      JSON.stringify({ currentId: curRapatId, list: rapats.slice(0, MAX_RAPATS) })
     );
   } catch {
     toast("Penyimpanan browser penuh — riwayat rapat lama dipangkas.");
