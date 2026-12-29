@@ -30,6 +30,16 @@ function updateEndpointPreview() {
     ? "→ POST " + b + "/chat/completions\n→ POST " + b + "/images/generations"
     : "Endpoint: —";
   $("#epPreview").style.whiteSpace = "pre-line";
+  const hint = $("#proxyHint");
+  const directSubgate = /^https?:\/\/subgate\.web\.id/i.test(b) && !/\/proxy(\/|$)/.test(b);
+  if (hint) {
+    hint.style.display = directSubgate ? "" : "none";
+    hint.textContent = directSubgate
+      ? location.protocol === "http:"
+        ? "Subgate menolak CORS browser. Pakai proxy: " + location.origin + "/proxy/v1"
+        : "Subgate menolak CORS browser. Butuh proxy HTTPS (mis. /api/proxy/v1) di depan Subgate."
+      : "";
+  }
 }
 
 /* ── Pilih / tambah / hapus provider ───────────────────────── */

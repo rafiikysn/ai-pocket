@@ -257,3 +257,14 @@ test("batas: minimal satu model, maksimal 20 provider", () => {
     new w.MouseEvent("click", { bubbles: true })
   );
 });
+
+test("pengaturan: petunjuk proxy muncul saat Base URL Subgate langsung", () => {
+  const { $, click, setVal } = app;
+  click("#btnSettings");
+  setVal("#setBase", "https://subgate.web.id/v1");
+  assert.equal($("#proxyHint").style.display, "");
+  assert.match($("#proxyHint").textContent, /proxy\/v1/);
+  setVal("#setBase", "http://localhost:8080/proxy/v1");
+  assert.equal($("#proxyHint").style.display, "none");
+  assert.equal($("#proxyHint").textContent, "");
+});
