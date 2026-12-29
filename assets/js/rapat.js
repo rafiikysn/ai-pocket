@@ -8,6 +8,9 @@ const RAPAT_MAX_CITE_CHARS = 520;
 let rapatRunning = false;
 let rapatAbort = null;
 let activeRapat = null;
+let rapatRunCtx = null;
+let rapatFollowQueued = false;
+let rapatFollowTimer = null;
 
 const rp$ = (id) => document.getElementById(id);
 
@@ -174,7 +177,7 @@ function renderRapatDrawer() {
     const row = el("div", "ditem" + (r.id === curRapatId ? " on" : ""));
     const txt = el("div", "dtxt");
     txt.appendChild(el("div", "dtitle", rapatTitleOf(r)));
-    const ok = r.steps.filter((x) => x && x.text).length;
+    const ok = r.steps.filter((x) => x && x.role !== "user" && x.text).length;
     const meta = r.status === "running" ? "berjalan…" : ok + " jawaban · " + rapatDate(r.updatedAt);
     txt.appendChild(el("div", "dmeta", meta));
     row.appendChild(txt);
@@ -224,6 +227,12 @@ function showRapatSetup() {
   curRapatId = null;
   rp$("rapatSetup").style.display = "";
   rp$("rapatRun").style.display = "none";
+  const ta = rp$("rapatMsg");
+  if (ta) {
+    ta.value = "";
+    ta.style.height = "";
+  }
+  refreshRapatComposer();
   updateRapatBar();
 }
 
@@ -243,6 +252,11 @@ function newRapatSession() {
   rp$("rapatTopic").value = "";
   rp$("rapatQuestion").value = "";
   rp$("rapatManual").value = "";
+  const ta = rp$("rapatMsg");
+  if (ta) {
+    ta.value = "";
+    ta.style.height = "";
+  }
   showRapatSetup();
   saveRapats();
   closeRapatDrawer();
@@ -368,14 +382,58 @@ async function tavilySearch(key, query, signal) {
     }));
 }
 
+function sourceKind(kind) {
+  return kind === "web" ? "web" : kind === "user" ? "user" : "manual";
+}
+
+function sourceKindLabel(kind) {
+  return kind === "web" ? "web" : kind === "user" ? "dari kamu" : "manual";
+}
+
 function numberSources(list) {
   return (list || []).map((s, i) => ({
     id: "S" + (i + 1),
-    kind: s.kind === "web" ? "web" : "manual",
+    kind: sourceKind(s.kind),
     title: String(s.title || "Sumber").slice(0, 160),
     url: /^https?:\/\//i.test(String(s.url || "")) ? s.url : "",
     snippet: String(s.snippet || "").slice(0, 700),
   }));
+}
+
+/* URL yang dikirim user di chat otomatis jadi sumber [S#] baru. */
+function appendUserSources(rapat, text) {
+  if (!Array.isArray(rapat.sources)) rapat.sources = [];
+  const found = String(text || "").match(/https?:\/\/[^\s<>"')]+/gi) || [];
+  const seen = new Set(rapat.sources.map((s) => String(s.url || "").toLowerCase()).filter(Boolean));
+  let next =
+    1 +
+    rapat.sources.reduce((m, s) => {
+      const n = parseInt(String(s.id || "").replace(/\D/g, ""), 10);
+      return Number.isFinite(n) ? Math.max(m, n) : m;
+    }, 0);
+  const added = [];
+  found.forEach((raw) => {
+    const url = raw.replace(/[.,;:!?]+$/, "");
+    if (!/^https?:\/\//i.test(url)) return;
+    if (seen.has(url.toLowerCase())) return;
+    seen.add(url.toLowerCase());
+    const src = {
+      id: "S" + next++,
+      kind: "user",
+      title: url.slice(0, 160),
+      url: url,
+      snippet:
+        'Dibagikan oleh kamu: "' +
+        String(text || "")
+          .replace(/\s+/g, " ")
+          .trim()
+          .slice(0, 240) +
+        '"',
+    };
+    rapat.sources.push(src);
+    added.push(src);
+  });
+  return added;
 }
 
 function sourcesBlock(sources) {
@@ -391,7 +449,11 @@ function sourcesBlock(sources) {
         s.title +
         (s.url ? " — " + s.url : "") +
         " (" +
-        (s.kind === "web" ? "hasil web" : "sumber manual") +
+        (s.kind === "web"
+          ? "hasil web"
+          : s.kind === "user"
+            ? "tautan dari user"
+            : "sumber manual") +
         ")\nCuplikan: " +
         (s.snippet || "(tidak ada cuplikan)")
     )
@@ -409,28 +471,55 @@ function clip(s, n) {
   return t.length > n ? t.slice(0, n) + " …(dipotong)" : t;
 }
 
-function transcriptText(rapat, uptoIndex) {
-  const steps = rapat.steps.filter((s) => s.text).slice(0, uptoIndex);
+function transcriptText(rapat) {
+  const steps = (rapat.steps || []).filter((s) => s && (s.text || s.role === "user"));
   if (!steps.length) return "(belum ada pernyataan lain)";
   return steps
-    .map((s) => s.name + " (putaran " + s.round + "):\n" + clip(s.text, 900))
+    .map((s) => {
+      if (s.role === "user")
+        return "KAMU (user) [putaran " + (s.round || 1) + "]:\n" + clip(s.text, 900);
+      return (s.name || "Agent") + " (putaran " + (s.round || 1) + "):\n" + clip(s.text, 900);
+    })
     .join("\n\n---\n\n");
 }
 
 const RAPAT_RULES =
-  "Kamu salah satu agent dalam rapat/debat multi-agent berbahasa Indonesia. " +
-  "Tugasmu menganalisis jujur dan kritis, bukan sekadar setuju. Sanggah argumen lemah dengan alasan.\n" +
+  "Kamu salah satu agent dalam grup diskusi/debat multi-agent berbahasa Indonesia. " +
+  "Pesan berlabel 'KAMU (user)' adalah pesan manusia yang ikut nimbrung — baca, tanggapi, dan jangan abaikan. " +
+  "Tugasmu menganalisis jujur dan kritis, bukan sekadar setuju. Sanggah argumen lemah dengan alasan. " +
+  "Kamu boleh saling menanggapi agent lain dan menjawab user secara langsung (sebut namanya).\n" +
   "ATURAN SUMBER (WAJIB):\n" +
   "- Kamu HANYA boleh menyebut sumber yang ada di daftar [S#] yang diberikan.\n" +
   "- Tulis sitasi seperti [S2] tepat setelah klaim yang didukungnya.\n" +
   "- DILARANG mengarang judul, penulis, URL, angka, atau nomor sumber.\n" +
   "- Klaim yang tidak didukung sumber di daftar wajib ditandai (tanpa sumber) atau (pengetahuan model).\n" +
   "- Kalau sumber kurang, katakan terus terang.\n" +
+  "- Kalau user membagikan URL, URL itu sudah masuk daftar sumber — baca dan kutip dengan id-nya.\n" +
   "Jawab padat (maksimal sekitar 180 kata), pakai poin-poin bila perlu. " +
   "Akhiri dengan baris: 'Sumber dipakai: [S1], [S2]' atau 'Sumber dipakai: -'.";
 
 function buildAgentMessages(rapat, round, agentIndex) {
-  const prev = rapat.steps.filter((s) => s.text).length;
+  const hasTalk = (rapat.steps || []).some((s) => s && (s.text || s.role === "user"));
+  let task;
+  if (round === 1 && !hasTalk) {
+    task =
+      "Ini PUTARAN 1. Sampaikan posisi awalmu: jawaban, alasan utama, dan data/sumber pendukung.";
+  } else if (round > (rapat.rounds || 0)) {
+    task =
+      "Ini PUTARAN " +
+      round +
+      " (lanjutan diskusi). Ada pesan baru dari KAMU (user) di transkrip. " +
+      "Tanggapi pesan user itu secara langsung — jawab, koreksi, atau tambahkan data. " +
+      "Kalau user membagikan URL, periksa sumber [S#] yang sesuai dan kutip. " +
+      "Boleh juga menanggapi agent lain bila relevan. Jangan mengulang mentah-mentah.";
+  } else {
+    task =
+      "Ini PUTARAN " +
+      round +
+      ". Lanjutkan seperti chat grup: tanggapi langsung pernyataan agent lain atau pesan KAMU (user) " +
+      "yang paling relevan (sebut nama/tujuannya), setujui yang kuat, bantah yang lemah, tambahkan data. " +
+      "Jangan mengulang mentah-mentah.";
+  }
   const user =
     "TOPIK: " +
     (rapat.topic || "(tidak ada)") +
@@ -439,13 +528,8 @@ function buildAgentMessages(rapat, round, agentIndex) {
     "\n\nSUMBER:\n" +
     sourcesBlock(rapat.sources) +
     "\n\n" +
-    (round === 1
-      ? "Ini PUTARAN 1. Sampaikan posisi awalmu: jawaban, alasan utama, dan data/sumber pendukung."
-      : "TRANSKRIP SEBELUMNYA:\n" +
-        transcriptText(rapat, prev) +
-        "\n\nIni PUTARAN " +
-        round +
-        ". Tanggapi pernyataan agent lain: setujui yang kuat, bantah yang lemah, tambahkan data. Jangan mengulang mentah-mentah.");
+    (hasTalk ? "PERCAKAPAN SEJAUH INI:\n" + transcriptText(rapat) + "\n\n" : "") +
+    task;
   return [
     { role: "system", content: RAPAT_RULES },
     { role: "user", content: user },
@@ -475,9 +559,9 @@ function buildJudgeMessages(rapat) {
         rapat.question +
         "\n\nSUMBER:\n" +
         sourcesBlock(rapat.sources) +
-        "\n\nTRANSKRIP DEBAT:\n" +
-        transcriptText(rapat, rapat.steps.length) +
-        "\n\nBuat keputusan akhir sekarang.",
+        "\n\nTRANSKRIP DEBAT (termasuk pesan KAMU/user):\n" +
+        transcriptText(rapat) +
+        "\n\nBuat keputusan akhir sekarang. Pertimbangkan pesan terbaru dari user bila ada.",
     },
   ];
 }
@@ -617,7 +701,11 @@ function renderSourcesPanel(rapat) {
 
   const det = el("details", "srcbox");
   det.open = true;
-  const sum = el("summary", null, "Sumber (" + list.length + ") · dikutip: " + used.size);
+  const sum = el(
+    "summary",
+    null,
+    "Sumber (" + list.length + ") · dikutip: " + Math.min(used.size, list.length)
+  );
   det.appendChild(sum);
   const hint = el(
     "div",
@@ -631,7 +719,7 @@ function renderSourcesPanel(rapat) {
     top.appendChild(el("span", "srcid", "[" + s.id + "]"));
     const title = el("span", "srctitle", s.title);
     top.appendChild(title);
-    top.appendChild(el("span", "srckind", s.kind === "web" ? "web" : "manual"));
+    top.appendChild(el("span", "srckind", sourceKindLabel(s.kind)));
     item.appendChild(top);
     if (s.url) {
       const a = el("a", "srcurl", s.url);
@@ -648,23 +736,30 @@ function renderSourcesPanel(rapat) {
 }
 
 function stepCard(rapat, step, pending) {
-  const card = el("div", "stepcard" + (pending ? " pending" : "") + (step.error ? " err" : ""));
+  const wrap = el("div", "gmsg agent");
+  const idx = Number.isInteger(step.agentIndex) ? step.agentIndex : 0;
+  const isJudge = /juri/i.test(step.name || "");
+  const letter = isJudge ? "J" : (step.name || "A").replace(/^Agent\s*/i, "").slice(0, 1) || "A";
+  wrap.appendChild(el("div", "gavatar " + (isJudge ? "avj" : "av" + (idx % 5)), letter));
+  const card = el(
+    "div",
+    "stepcard bubble gbubble" + (pending ? " pending" : "") + (step.error ? " err" : "")
+  );
   const hd = el("div", "stephead");
-  const name = el("span", "agentname", step.name || "Agent");
-  hd.appendChild(name);
+  hd.appendChild(el("span", "agentname", step.name || "Agent"));
   const meta = el(
     "span",
     "stepmeta",
-    (step.round ? "Putaran " + step.round : "") +
-      (step.providerName ? " · " + step.providerName : "") +
-      (step.model ? " · " + step.model : "")
+    [step.round ? "Putaran " + step.round : "", step.providerName || "", step.model || ""]
+      .filter(Boolean)
+      .join(" · ")
   );
   hd.appendChild(meta);
   if (!pending && step.ms != null)
     hd.appendChild(el("span", "stepms", (step.ms / 1000).toFixed(1) + "s"));
   card.appendChild(hd);
   if (pending) {
-    card.appendChild(el("div", "stepbody hint", "sedang berpikir…"));
+    card.appendChild(el("div", "stepbody hint gthinking", "sedang berpikir…"));
   } else if (step.error) {
     card.appendChild(el("div", "stepbody stepwerr", "Gagal: " + step.error));
   } else {
@@ -672,7 +767,43 @@ function stepCard(rapat, step, pending) {
     renderMDInto(body, step.text, rapat.sources);
     card.appendChild(body);
   }
-  return card;
+  wrap.appendChild(card);
+  return wrap;
+}
+
+function roundLabel(rapat, round) {
+  if (round === 1) return "Putaran 1 · argumen awal";
+  if (round > (rapat.rounds || 1)) return "Putaran " + round + " · lanjutan diskusi";
+  return "Putaran " + round + " · saling tanggapi";
+}
+
+function roundSep(rapat, round) {
+  const sep = el("div", "roundsep");
+  sep.appendChild(el("span", null, roundLabel(rapat, round)));
+  return sep;
+}
+
+function userBubble(rapat, step) {
+  const wrap = el("div", "gmsg user");
+  wrap.appendChild(el("div", "gavatar userav", "K"));
+  const box = el("div", "gwrap");
+  const nm = el(
+    "div",
+    "gname",
+    step.initial
+      ? "Kamu · pertanyaan awal"
+      : "Kamu" + (step.round ? " · putaran " + step.round : "")
+  );
+  box.appendChild(nm);
+  const bubble = el("div", "bubble gbubble userbubble md");
+  renderMDInto(bubble, step.text || "", rapat.sources);
+  box.appendChild(bubble);
+  wrap.appendChild(box);
+  return wrap;
+}
+
+function initialQuestionBubble(rapat) {
+  return userBubble(rapat, { role: "user", text: rapat.question, initial: true });
 }
 
 function renderVerdict(rapat) {
@@ -694,12 +825,21 @@ function renderVerdict(rapat) {
   card.appendChild(hd);
   if (rapat.verdictError) {
     card.appendChild(el("div", "stepbody stepwerr", "Juri gagal: " + rapat.verdictError));
-  } else {
+  }
+  if (rapat.verdict) {
     const body = el("div", "stepbody md");
     renderMDInto(body, rapat.verdict, rapat.sources);
     card.appendChild(body);
   }
   out.appendChild(card);
+}
+
+function refreshRapatComposer() {
+  const send = rp$("btnRapatSend");
+  const ta = rp$("rapatMsg");
+  if (!send || !ta) return;
+  const has = !!activeRapat && ta.value.trim().length > 0;
+  send.disabled = !has;
 }
 
 function renderRapatRun(rapat) {
@@ -708,7 +848,17 @@ function renderRapatRun(rapat) {
   rp$("rapatRunTopic").textContent = rapat.topic || "(tanpa topik)";
   const steps = rp$("rapatSteps");
   steps.innerHTML = "";
-  rapat.steps.forEach((s) => steps.appendChild(stepCard(rapat, s, false)));
+  steps.appendChild(initialQuestionBubble(rapat));
+  let lastRound = 0;
+  (rapat.steps || []).forEach((s) => {
+    const round = Number(s.round) || 0;
+    if (round && round !== lastRound) {
+      steps.appendChild(roundSep(rapat, round));
+      lastRound = round;
+    }
+    if (s.role === "user") steps.appendChild(userBubble(rapat, s));
+    else steps.appendChild(stepCard(rapat, s, false));
+  });
   renderSourcesPanel(rapat);
   renderVerdict(rapat);
   const status = {
@@ -723,6 +873,9 @@ function renderRapatRun(rapat) {
     (rapat.error ? " — " + rapat.error : "");
   rp$("btnRapatStop").style.display = rapat.status === "running" ? "" : "none";
   rp$("btnRapatClose").style.display = rapat.status === "running" ? "none" : "";
+  const ta = rp$("rapatMsg");
+  if (ta && rapat.status !== "running") ta.value = "";
+  refreshRapatComposer();
   rp$("rapatRun").scrollTop = 0;
 }
 
@@ -734,9 +887,10 @@ function updateRapatRunningUi() {
       if (n) n.disabled = disable;
     }
   );
+  refreshRapatComposer();
 }
 
-/* ── Jalankan rapat ─────────────────────────────────────── */
+/* ── Jalankan rapat (chat grup) ─────────────────────────── */
 async function startRapat() {
   if (rapatRunning) return;
   const question = rp$("rapatQuestion").value.trim();
@@ -790,6 +944,7 @@ async function startRapat() {
   rapat.sources = numberSources(manual);
   rapat.rounds = rounds;
   rapat.agentCount = n;
+  rapat.agents = agents.map((a) => ({ providerId: a.provider.id, model: a.model }));
   rapat.judge = { providerId: judgeProv.id, providerName: judgeProv.name, model: judgeModel };
   rapat.status = "running";
   rapats.unshift(rapat);
@@ -797,20 +952,87 @@ async function startRapat() {
   curRapatId = rapat.id;
   activeRapat = rapat;
   updateRapatBar();
+  const ta = rp$("rapatMsg");
+  if (ta) ta.value = "";
   renderRapatRun(rapat);
 
+  runRapatRounds(rapat, agents, judgeProv, judgeModel, 1, rounds, { wantWeb: wantWeb });
+}
+
+function resolveFollowupAgents(rapat) {
+  const n = Math.min(
+    5,
+    Math.max(2, Number(rapat.agentCount) || (rapat.agents && rapat.agents.length) || 3)
+  );
+  const agents = [];
+  for (let i = 0; i < n; i++) {
+    const saved = Array.isArray(rapat.agents) && rapat.agents[i];
+    const a = saved && saved.providerId ? saved : rapatAgentCfg(i);
+    const prov = rapatFindProvider(a.providerId);
+    if (!prov) {
+      toast("Provider untuk " + rapatAgentName(i) + " tidak ditemukan — cek Pengaturan.");
+      return null;
+    }
+    if (!prov.baseUrl || !prov.apiKey) {
+      toast("Lengkapi Base URL & API Key untuk " + rapatAgentName(i) + " (" + prov.name + ").");
+      return null;
+    }
+    const model = a.model || prov.curChat;
+    if (!model) {
+      toast("Model untuk " + rapatAgentName(i) + " belum dipilih.");
+      return null;
+    }
+    agents.push({ index: i, name: rapatAgentName(i), provider: prov, model: model });
+  }
+  return agents;
+}
+
+async function runRapatRounds(rapat, agents, judgeProv, judgeModel, startRound, endRound, opts) {
+  if (rapatRunning) return;
+  if (rapatFollowTimer) {
+    clearTimeout(rapatFollowTimer);
+    rapatFollowTimer = null;
+  }
   rapatRunning = true;
   rapatAbort = new AbortController();
+  rapatFollowQueued = false;
+  const signal = rapatAbort.signal;
+
+  rapat.status = "running";
+  rapat.error = "";
+  rapat.verdict = null;
+  rapat.verdictError = null;
+  if (rapat.judge) rapat.judge.ms = null;
+  renderRapatRun(rapat);
   updateRapatRunningUi();
+  const statusEl = rp$("rapatRunStatus");
+  const stepsEl = rp$("rapatSteps");
   rp$("btnRapatStop").style.display = "";
   rp$("btnRapatClose").style.display = "none";
-  rp$("rapatRunStatus").textContent = "Menyiapkan…";
-  const signal = rapatAbort.signal;
-  const stepsEl = rp$("rapatSteps");
-  const statusEl = rp$("rapatRunStatus");
+  statusEl.textContent = startRound > 1 ? "Melanjutkan diskusi…" : "Menyiapkan…";
 
-  const pendingCard = (name, model, round) => {
-    const c = stepCard(rapat, { name: name, model: model, round: round }, true);
+  let timelineRound = (rapat.steps || []).reduce((m, s) => Math.max(m, Number(s.round) || 0), 0);
+
+  const ensureRound = (round) => {
+    if (round && round !== timelineRound) {
+      stepsEl.appendChild(roundSep(rapat, round));
+      timelineRound = round;
+    }
+  };
+
+  const pendingCard = (name, model, round, agentIndex, providerName) => {
+    ensureRound(round);
+    const c = stepCard(
+      rapat,
+      {
+        name: name,
+        model: model,
+        round: round,
+        agentIndex: agentIndex,
+        providerName: providerName,
+      },
+      true
+    );
     stepsEl.appendChild(c);
     scrollSafe(c);
     return c;
@@ -818,8 +1040,8 @@ async function startRapat() {
 
   const run = async () => {
     try {
-      /* 1. Sumber web */
-      if (wantWeb) {
+      /* 1. Sumber web (hanya untuk rapat baru) */
+      if (opts && opts.wantWeb) {
         const key = (cfg.rapat.tavilyKey || "").trim();
         if (!key) {
           log("rapat", "Tavily key kosong — sumber web dilewati", "warn");
@@ -827,8 +1049,9 @@ async function startRapat() {
         } else {
           statusEl.textContent = "Mencari sumber web (Tavily)…";
           try {
-            const web = await tavilySearch(key, topic + " " + question, signal);
-            rapat.sources = numberSources(web.concat(manual));
+            const web = await tavilySearch(key, (rapat.topic || "") + " " + rapat.question, signal);
+            const existing = (rapat.sources || []).slice();
+            rapat.sources = numberSources(web.concat(existing));
             renderSourcesPanel(rapat);
             saveRapats();
             log("rapat", "Tavily: " + web.length + " sumber web");
@@ -842,12 +1065,15 @@ async function startRapat() {
         }
       }
 
-      /* 2. Debat */
-      for (let round = 1; round <= rounds; round++) {
+      /* 2. Debat / balasan agent */
+      let roundOk = 0;
+      let roundErr = 0;
+      for (let round = startRound; round <= endRound; round++) {
+        rapatRunCtx = { rapatId: rapat.id, round: round, stage: "debate" };
         for (const ag of agents) {
           if (signal.aborted) throw abortErr();
-          statusEl.textContent = "Putaran " + round + "/" + rounds + " · " + ag.name + " menjawab…";
-          const pc = pendingCard(ag.name, ag.model, round);
+          statusEl.textContent = "Putaran " + round + " · " + ag.name + " menjawab…";
+          const pc = pendingCard(ag.name, ag.model, round, ag.index, ag.provider.name);
           const t0 = performance.now();
           let step;
           try {
@@ -859,6 +1085,7 @@ async function startRapat() {
             );
             if (signal.aborted) throw abortErr();
             step = {
+              role: "agent",
               round: round,
               agentIndex: ag.index,
               name: ag.name,
@@ -867,9 +1094,11 @@ async function startRapat() {
               text: text,
               ms: Math.round(performance.now() - t0),
             };
+            roundOk++;
           } catch (e) {
             if (isAbort(e)) throw e;
             step = {
+              role: "agent",
               round: round,
               agentIndex: ag.index,
               name: ag.name,
@@ -878,9 +1107,11 @@ async function startRapat() {
               error: e && e.message ? e.message : String(e),
               ms: Math.round(performance.now() - t0),
             };
+            roundErr++;
             log("rapat", ag.name + " putaran " + round + " gagal: " + step.error, "warn");
           }
           rapat.steps.push(step);
+          rapat.updatedAt = Date.now();
           const doneCard = stepCard(rapat, step, false);
           pc.replaceWith(doneCard);
           scrollSafe(doneCard);
@@ -888,15 +1119,20 @@ async function startRapat() {
         }
       }
 
-      if (!rapat.steps.some((s) => s.text)) {
+      if (!roundOk) {
         throw new Error("Semua agent gagal menjawab.");
       }
 
       /* 3. Juri */
+      rapatRunCtx = { rapatId: rapat.id, round: endRound, stage: "judge" };
       statusEl.textContent = "Juri menyimpulkan…";
-      const jc = pendingCard("Keputusan Akhir (Juri)", judgeModel, 0);
+      const jc = pendingCard("Keputusan Akhir (Juri)", judgeModel, 0, -1, judgeProv.name);
       const t0 = performance.now();
-      rapat.judge.ms = null;
+      rapat.judge = {
+        providerId: judgeProv.id,
+        providerName: judgeProv.name,
+        model: judgeModel,
+      };
       try {
         rapat.verdict = await callRapatModel(
           judgeProv,
@@ -914,8 +1150,8 @@ async function startRapat() {
       rapat.updatedAt = Date.now();
       renderVerdict(rapat);
       const counts = {
-        ok: rapat.steps.filter((s) => s.text).length,
-        err: rapat.steps.filter((s) => s.error).length,
+        ok: rapat.steps.filter((s) => s.role !== "user" && s.text).length,
+        err: rapat.steps.filter((s) => s.role !== "user" && s.error).length,
       };
       rapat.status = rapat.verdict ? "done" : "error";
       if (!rapat.verdict) rapat.error = "Juri gagal menyimpulkan.";
@@ -930,6 +1166,7 @@ async function startRapat() {
           " gagal, juri " +
           (rapat.verdict ? "ok" : "gagal")
       );
+      if (roundErr) log("rapat", "Putaran ini: " + roundErr + " agent gagal", "warn");
     } catch (e) {
       if (isAbort(e)) {
         rapat.status = "stopped";
@@ -946,18 +1183,124 @@ async function startRapat() {
     } finally {
       rapatRunning = false;
       rapatAbort = null;
-      stepsEl.querySelectorAll(".stepcard.pending").forEach((n) => n.remove());
+      rapatRunCtx = null;
+      stepsEl.querySelectorAll(".stepcard.pending").forEach((n) => {
+        const w = n.closest(".gmsg");
+        if (w) w.remove();
+        else n.remove();
+      });
       renderSourcesPanel(rapat);
       renderVerdict(rapat);
       saveRapats();
-      const finalCard = rp$("rapatOut").querySelector(".stepcard");
-      if (finalCard) scrollSafe(finalCard);
+      const cards = stepsEl.querySelectorAll(".stepcard");
+      const lastCard = cards[cards.length - 1];
+      if (lastCard) scrollSafe(lastCard.closest(".gmsg") || lastCard);
       updateRapatRunningUi();
       rp$("btnRapatStop").style.display = "none";
       rp$("btnRapatClose").style.display = "";
+      const queued = rapatFollowQueued;
+      rapatFollowQueued = false;
+      if (queued && rapat.status === "done" && rapat.id === curRapatId) {
+        rapatFollowTimer = setTimeout(() => {
+          rapatFollowTimer = null;
+          if (rapat.id === curRapatId && !rapatRunning) startFollowupRapat(rapat);
+        }, 350);
+      }
     }
   };
   run();
+}
+
+function startFollowupRapat(rapat, forcedRound) {
+  if (rapatRunning || !rapat) return;
+  if (!rapats.some((x) => x.id === rapat.id)) return;
+  const agents = resolveFollowupAgents(rapat);
+  if (!agents) return;
+  const jp = rapat.judge || {};
+  const judgeProv = rapatFindProvider(jp.providerId);
+  const judgeModel = jp.model || (judgeProv ? judgeProv.curChat : "");
+  if (!judgeProv || !judgeProv.baseUrl || !judgeProv.apiKey || !judgeModel) {
+    toast("Juri belum lengkap — cek provider/model juri dan Base URL/API Key-nya.");
+    return;
+  }
+  if (!Array.isArray(rapat.agents) || !rapat.agents.length) {
+    rapat.agents = agents.map((a) => ({ providerId: a.provider.id, model: a.model }));
+  }
+  const maxRound =
+    (rapat.steps || []).reduce((m, s) => Math.max(m, Number(s.round) || 0), 0) || rapat.rounds || 1;
+  const nextRound = Number(forcedRound) || maxRound + 1;
+  runRapatRounds(rapat, agents, judgeProv, judgeModel, nextRound, nextRound, {});
+}
+
+function sendRapatMessage() {
+  const ta = rp$("rapatMsg");
+  if (!ta) return;
+  const text = ta.value.trim();
+  if (!text) return;
+  const rapat = activeRapat;
+  if (!rapat) {
+    toast("Mulai rapat dulu — baru bisa ikut nimbrung.");
+    return;
+  }
+  if (text.length > 4000) {
+    toast("Pesan terlalu panjang (maksimal 4000 karakter).");
+    return;
+  }
+  ta.value = "";
+  ta.style.height = "";
+  const added = appendUserSources(rapat, text);
+  const maxRound =
+    (rapat.steps || []).reduce((m, s) => Math.max(m, Number(s.round) || 0), 0) || rapat.rounds || 1;
+  const runningRound =
+    rapatRunCtx && rapatRunCtx.rapatId === rapat.id && rapatRunCtx.round ? rapatRunCtx.round : 0;
+  const round = rapatRunning ? runningRound || maxRound : maxRound + 1;
+  const followRound = rapatRunning ? 0 : round;
+  const step = {
+    role: "user",
+    name: "Kamu",
+    text: text,
+    round: round,
+    ts: Date.now(),
+  };
+  rapat.steps.push(step);
+  rapat.updatedAt = Date.now();
+  const stepsEl = rp$("rapatSteps");
+
+  if (rapatRunning) {
+    const bubble = userBubble(rapat, step);
+    const pending = stepsEl.querySelector(".stepcard.pending");
+    const pendingWrap = pending ? pending.closest(".gmsg") : null;
+    if (pendingWrap && pendingWrap.parentNode === stepsEl) {
+      stepsEl.insertBefore(bubble, pendingWrap);
+    } else {
+      stepsEl.appendChild(bubble);
+    }
+    scrollSafe(bubble);
+  } else {
+    stepsEl.appendChild(roundSep(rapat, round));
+    const bubble = userBubble(rapat, step);
+    stepsEl.appendChild(bubble);
+    scrollSafe(bubble);
+  }
+
+  if (added.length) {
+    renderSourcesPanel(rapat);
+    log("rapat", "User membagikan " + added.length + " URL → " + added.map((s) => s.id).join(", "));
+  }
+  saveRapats();
+  refreshRapatComposer();
+
+  if (rapatRunning) {
+    if (rapatRunCtx && rapatRunCtx.stage === "judge") rapatFollowQueued = true;
+    toast(
+      added.length
+        ? "Pesan & " + added.length + " URL masuk — agent membacanya di giliran berikutnya."
+        : "Pesanmu masuk — agent membacanya di giliran berikutnya.",
+      "ok"
+    );
+    return;
+  }
+  startFollowupRapat(rapat, followRound);
 }
 
 function abortErr() {
@@ -1000,6 +1343,19 @@ function refreshRapatSetup() {
     saveCfg();
   });
   rp$("btnRapatStart").addEventListener("click", startRapat);
+  rp$("btnRapatSend").addEventListener("click", sendRapatMessage);
+  rp$("rapatMsg").addEventListener("input", () => {
+    const ta = rp$("rapatMsg");
+    ta.style.height = "auto";
+    ta.style.height = Math.min(110, Math.max(42, ta.scrollHeight || 42)) + "px";
+    refreshRapatComposer();
+  });
+  rp$("rapatMsg").addEventListener("keydown", (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      sendRapatMessage();
+    }
+  });
   rp$("btnRapatStop").addEventListener("click", () => {
     if (rapatAbort) rapatAbort.abort();
   });

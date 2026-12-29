@@ -523,3 +523,198 @@ test("manajemen sesi rapat: daftar drawer, pindah, ganti nama, hapus, rapat baru
   assert.equal($("#rapatPickLabel").textContent, "Rapat baru");
   assert.match(d.querySelector("#rapatDlist").textContent, /Belum ada rapat/);
 });
+
+test("rapat: pemisah putaran, bubble chat, user ikut nimbrung + URL jadi sumber + lanjutan", async () => {
+  const reqs = [];
+  const fetchMock = async (url, init) => {
+    const body = init && init.body ? JSON.parse(init.body) : {};
+    reqs.push({ url: String(url), body });
+    const sys = (body.messages && body.messages[0] && body.messages[0].content) || "";
+    if (/JURI/.test(sys)) {
+      return jsonRes({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: "## Keputusan\nAwal [S1].\n\n## Sumber yang dipakai\n- [S1] Sumber awal",
+            },
+          },
+        ],
+      });
+    }
+    const u = (body.messages && body.messages[1] && body.messages[1].content) || "";
+    const hasUser = /KAMU \(user\)/.test(u);
+    return jsonRes({
+      choices: [
+        {
+          message: {
+            role: "assistant",
+            content: hasUser ? "Oke, aku tanggapi pesanmu [S1]." : "Argumen awal [S1].",
+          },
+        },
+      ],
+    });
+  };
+  const a = boot({ fetch: fetchMock });
+  await a.sleep(25);
+  const { $, d, click, setVal, setChecked, w } = a;
+
+  click('nav button[data-tab="rapat"]');
+  setVal("#rapatAgents", "2");
+  setVal("#rapatRounds", "2");
+  setChecked("#rapatWebSearch", false);
+  setVal("#rapatTopic", "Uji grup");
+  setVal("#rapatQuestion", "Apa pendapatmu?");
+  setVal("#rapatManual", "Sumber awal | https://contoh.id/awal | catatan");
+  click("#btnRapatStart");
+  assert.equal(await waitFor(a, "rapatRunning === false"), true);
+  await a.sleep(20);
+
+  // 2 putaran × 2 agent = 4 bubble agent + 2 pemisah putaran
+  assert.equal(d.querySelectorAll("#rapatSteps .gmsg.agent").length, 4);
+  const seps = d.querySelectorAll("#rapatSteps .roundsep");
+  assert.equal(seps.length, 2);
+  assert.match(seps[0].textContent, /Putaran 1/);
+  assert.match(seps[1].textContent, /Putaran 2/);
+  // pertanyaan awal tampil sebagai bubble user (bukan kartu agent)
+  const initUser = d.querySelector("#rapatSteps .gmsg.user .userbubble");
+  assert.ok(initUser);
+  assert.match(initUser.textContent, /Apa pendapatmu/);
+  assert.equal(d.querySelectorAll("#rapatSteps .stepcard").length, 4);
+
+  // user ikut nimbrung + tempel URL → sumber baru + putaran lanjutan
+  setVal("#rapatMsg", "Eh ini ada sumber baru https://contoh.id/baru gk bilang gitu");
+  assert.equal($("#btnRapatSend").disabled, false);
+  click("#btnRapatSend");
+  assert.equal(await waitFor(a, "rapatRunning === false"), true);
+  await a.sleep(30);
+
+  const seps2 = d.querySelectorAll("#rapatSteps .roundsep");
+  assert.equal(seps2.length, 3);
+  assert.match(seps2[2].textContent, /Putaran 3/);
+  assert.match(seps2[2].textContent, /lanjutan/i);
+  const users = d.querySelectorAll("#rapatSteps .gmsg.user");
+  assert.equal(users.length, 2);
+  assert.match(users[1].textContent, /sumber baru/);
+  assert.equal(d.querySelectorAll("#rapatSteps .gmsg.agent").length, 6);
+
+  const srcs = w.eval("rapats[0].sources");
+  assert.equal(srcs.length, 2);
+  assert.equal(srcs[1].kind, "user");
+  assert.equal(srcs[1].url, "https://contoh.id/baru");
+  assert.match(d.querySelector("#rapatSources").textContent, /dari kamu/);
+
+  const follow = reqs.filter(
+    (r) =>
+      !/JURI/.test(r.body.messages[0].content) && /KAMU \(user\)/.test(r.body.messages[1].content)
+  );
+  assert.ok(follow.length >= 2);
+  const lastAgent = follow[follow.length - 1].body.messages[1].content;
+  assert.match(lastAgent, /https:\/\/contoh\.id\/baru/);
+  assert.match(lastAgent, /tautan dari user/);
+  assert.match(lastAgent, /lanjutan diskusi/);
+
+  const judges = reqs.filter((r) => /JURI/.test(r.body.messages[0].content));
+  assert.equal(judges.length, 2);
+  assert.match(judges[1].body.messages[1].content, /KAMU \(user\)/);
+  assert.match(judges[1].body.messages[1].content, /sumber baru/);
+
+  const stored = JSON.parse(w.localStorage.getItem("aipocket.rapat.v1"));
+  assert.equal(stored.list[0].steps.filter((s) => s.role === "user").length, 1);
+});
+
+test("rapat: user nimbrung saat rapat berjalan — bubble masuk sebelum agent selesai, agent berikutnya membaca pesan & URL", async () => {
+  const reqs = [];
+  const pending = [];
+  let release = null;
+  const fetchMock = (url, init) => {
+    const body = init && init.body ? JSON.parse(init.body) : {};
+    reqs.push({ url: String(url), body });
+    const sys = (body.messages && body.messages[0] && body.messages[0].content) || "";
+    if (/JURI/.test(sys)) {
+      return Promise.resolve(
+        jsonRes({
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: "## Keputusan\nSelesai [S1].\n\n## Sumber yang dipakai\n- [S1]",
+              },
+            },
+          ],
+        })
+      );
+    }
+    return new Promise((resolve) => {
+      pending.push(() =>
+        resolve(
+          jsonRes({
+            choices: [
+              {
+                message: { role: "assistant", content: "Jawaban agent [S1]." },
+              },
+            ],
+          })
+        )
+      );
+    });
+  };
+  const a = boot({ fetch: fetchMock });
+  await a.sleep(25);
+  const { $, d, click, setVal, setChecked, w } = a;
+
+  click('nav button[data-tab="rapat"]');
+  setVal("#rapatAgents", "2");
+  setVal("#rapatRounds", "1");
+  setChecked("#rapatWebSearch", false);
+  setVal("#rapatTopic", "Interupsi");
+  setVal("#rapatQuestion", "Mulai dulu?");
+  setVal("#rapatManual", "Awal | https://contoh.id/awal | catatan");
+  click("#btnRapatStart");
+  assert.equal(
+    await waitFor(a, 'document.querySelectorAll("#rapatSteps .stepcard.pending").length === 1'),
+    true
+  );
+
+  // user kirim saat agent A masih berpikir
+  setVal("#rapatMsg", "Tunggu, cek https://contoh.id/interupsi dong");
+  click("#btnRapatSend");
+  await a.sleep(15);
+  assert.equal(d.querySelectorAll("#rapatSteps .gmsg.user").length, 2);
+  assert.match(a.toastTxt(), /membacanya di giliran berikutnya/);
+  assert.equal(w.eval("rapats[0].sources.length"), 2);
+  assert.equal(w.eval("rapats[0].sources[1].kind"), "user");
+  // bubble user muncul sebelum bubble pending agent A
+  const kids = [...d.querySelector("#rapatSteps").children];
+  const userIdx = kids.findIndex(
+    (n) =>
+      n.classList.contains("gmsg") &&
+      n.classList.contains("user") &&
+      /interupsi/.test(n.textContent)
+  );
+  const pendIdx = kids.findIndex((n) => n.querySelector && n.querySelector(".stepcard.pending"));
+  assert.ok(userIdx >= 0 && pendIdx > userIdx);
+
+  // selesaikan agent A → agent B dipanggil dan prompt-nya memuat pesan user + URL
+  release = pending.shift();
+  release();
+  assert.equal(
+    await waitFor(a, 'document.querySelectorAll("#rapatSteps .stepcard.pending").length === 1'),
+    true
+  );
+  await a.sleep(15);
+  const agentCalls = reqs.filter((r) => !/JURI/.test(r.body.messages[0].content));
+  assert.equal(agentCalls.length, 2);
+  const secondPrompt = agentCalls[1].body.messages[1].content;
+  assert.match(secondPrompt, /KAMU \(user\)/);
+  assert.match(secondPrompt, /https:\/\/contoh\.id\/interupsi/);
+  assert.match(secondPrompt, /tautan dari user/);
+
+  release = pending.shift();
+  release();
+  assert.equal(await waitFor(a, "rapatRunning === false"), true);
+  await a.sleep(20);
+  assert.equal(d.querySelectorAll("#rapatSteps .gmsg.agent").length, 2);
+  assert.equal(d.querySelectorAll("#rapatSteps .gmsg.user").length, 2);
+  assert.equal(d.querySelectorAll("#rapatOut .stepcard.verdict").length, 1);
+});

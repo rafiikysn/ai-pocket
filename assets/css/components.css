@@ -739,31 +739,119 @@ body.norapat nav button[data-tab="rapat"] {
   display: flex;
   flex-direction: column;
   gap: 2px;
-  margin-bottom: 2px;
+}
+.rh-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.rh-main {
+  flex: 1;
+  min-width: 0;
+}
+.rh-top .mini {
+  flex: 0 0 auto;
+  padding: 9px 11px;
+  border-radius: 10px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--mut);
+}
+.rh-top .mini:active {
+  color: var(--txt);
 }
 .rapatTopic {
   font-weight: 700;
   font-size: 15px;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 #rapatSteps {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
+}
+.gmsg {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  max-width: 100%;
+}
+.gmsg.agent {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+.gmsg.user {
+  align-self: flex-end;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+}
+.gmsg > .gwrap {
+  min-width: 0;
+  max-width: calc(100% - 38px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gavatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--on-acc);
+  background: var(--av0);
+  flex: 0 0 auto;
+}
+.gavatar.av1 {
+  background: var(--av1);
+}
+.gavatar.av2 {
+  background: var(--av2);
+}
+.gavatar.av3 {
+  background: var(--av3);
+}
+.gavatar.av4 {
+  background: var(--av4);
+}
+.gavatar.avj {
+  background: var(--avj);
+}
+.gavatar.userav {
+  background: var(--user);
+  color: var(--user-txt);
+}
+.gname {
+  font-size: 10.5px;
+  color: var(--mut);
+  padding: 0 3px;
+  overflow-wrap: anywhere;
+}
+.gmsg.user .gname {
+  text-align: right;
 }
 .stepcard {
   border: 1px solid var(--line);
-  border-radius: 12px;
+  border-radius: 14px;
   background: var(--card);
-  padding: 10px 12px;
+  padding: 8px 11px;
+  min-width: 0;
+}
+.stepcard.gbubble {
+  background: var(--ai);
+  border-bottom-left-radius: 4px;
+  padding: 8px 11px;
 }
 .stepcard.pending {
-  opacity: 0.75;
+  opacity: 0.8;
   border-style: dashed;
 }
-.stepcard.err,
-.stepcard.verdict {
-  border-color: var(--line);
+.stepcard.err {
+  border-color: var(--err);
 }
 .stepcard.verdict {
   border-color: var(--acc);
@@ -773,16 +861,16 @@ body.norapat nav button[data-tab="rapat"] {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 6px 10px;
-  margin-bottom: 6px;
+  gap: 4px 8px;
+  margin-bottom: 4px;
 }
 .agentname {
   font-weight: 700;
-  font-size: 13px;
+  font-size: 12px;
 }
 .stepmeta,
 .stepms {
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--mut);
 }
 .stepms {
@@ -794,8 +882,98 @@ body.norapat nav button[data-tab="rapat"] {
   overflow-wrap: anywhere;
 }
 .stepwerr {
-  color: var(--err, #e5484d);
+  color: var(--err);
   font-size: 13px;
+}
+.gthinking {
+  font-size: 12.5px;
+  font-style: italic;
+}
+.userbubble {
+  background: var(--user);
+  color: var(--user-txt);
+  border: 0;
+  border-radius: 16px 16px 4px 16px;
+  padding: 8px 11px;
+}
+.userbubble strong,
+.userbubble .mdh,
+.userbubble em {
+  color: inherit;
+}
+.userbubble a {
+  color: inherit;
+  text-decoration: underline;
+}
+.userbubble code {
+  background: rgba(0, 0, 0, 0.22);
+  color: inherit;
+}
+.roundsep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  color: var(--mut);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.roundsep::before,
+.roundsep::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.roundsep span {
+  padding: 2px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg2);
+  white-space: nowrap;
+}
+.runcomposer {
+  position: sticky;
+  bottom: -24px;
+  z-index: 5;
+  margin: 4px -12px -24px;
+  padding: 8px 12px 10px;
+  background: var(--bg2);
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.crow {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+.crow textarea {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  min-height: 42px;
+  max-height: 110px;
+  padding: 10px 12px;
+  border-radius: 22px;
+  line-height: 1.4;
+  resize: none;
+  overflow-y: hidden;
+}
+.crow .send {
+  flex: 0 0 auto;
+}
+.ghint {
+  font-size: 11px;
+  color: var(--mut);
+  line-height: 1.35;
+}
+#rapatSteps .gmsg,
+#rapatOut .stepcard {
+  scroll-margin-bottom: 112px;
 }
 .cite {
   display: inline-block;

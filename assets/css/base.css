@@ -41,6 +41,12 @@
   --toast-err-txt: #ffc9c9;
   --toast-ok-bg: #16322a;
   --toast-ok-txt: #c6f3de;
+  --av0: #4f8cff;
+  --av1: #a78bfa;
+  --av2: #2dd4bf;
+  --av3: #d97706;
+  --av4: #f472b6;
+  --avj: #7c3aed;
   --sa-b: env(safe-area-inset-bottom, 0px);
 }
 /* Tema terang: aktif kalau <html data-theme="light"> (diatur theme.js dari cfg.theme). */
@@ -87,6 +93,12 @@
   --toast-err-txt: #8f1d1d;
   --toast-ok-bg: #e6f7ee;
   --toast-ok-txt: #0a5a38;
+  --av0: #2563eb;
+  --av1: #7c3aed;
+  --av2: #0f766e;
+  --av3: #b45309;
+  --av4: #be185d;
+  --avj: #6d28d9;
 }
 * {
   box-sizing: border-box;

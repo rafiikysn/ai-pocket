@@ -16,10 +16,12 @@ mengirim key ke mana pun selain endpoint yang diisi pengguna sendiri.
     `aligned`, simbol, aksen, operator (lim/sum/int), `\ce{...}` untuk kimia.
   - Blok reasoning model (`think` … `/think`) dilipat otomatis.
   - Semua HTML dari model di-escape; URL hanya `http(s)` atau `data:image` raster.
-- **Rapat multi-agent** — debat beberapa AI (provider & model bisa beda per agent) selama 1–3 putaran,
-  lalu juri menyimpulkan keputusan akhir dengan alasan, perbedaan pendapat, sumber yang dipakai, dan
-  klaim tanpa sumber. Respons non-streaming dengan progres per agent, bisa dihentikan, dan riwayat
-  tersimpan lokal (20 rapat terakhir).
+- **Rapat multi-agent ala chat grup** — beberapa AI (provider & model bisa beda per agent) saling menanggapi
+  selama 1–3 putaran dengan pemisah per putaran, lalu juri menyimpulkan keputusan akhir dengan alasan,
+  perbedaan pendapat, sumber yang dipakai, dan klaim tanpa sumber. User bisa ikut nimbrung kapan saja lewat
+  composer: pesan dibaca agent di giliran berikutnya, URL yang ditempel otomatis jadi sumber `[S#]` baru,
+  dan pesan setelah rapat selesai memicu putaran lanjutan + pembaruan keputusan juri. Respons non-streaming,
+  bisa dihentikan, sesi rapat punya drawer (pindah, ganti nama, hapus), riwayat tersimpan lokal (20 terakhir).
 - **Sumber & sitasi** — sumber manual (tempel teks atau `judul | URL | catatan`) dan opsional pencarian web
   lewat Tavily API Key. Sumber diberi nomor `[S1]`, `[S2]`, …, ditampilkan judul + URL + cuplikan, dan
   sitasi di jawaban bisa diklik untuk membuka URL aslinya. Prompt melarang mengarang sumber; sitasi yang

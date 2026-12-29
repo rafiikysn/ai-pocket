@@ -236,18 +236,36 @@
         </div>
         <div class="pane" id="rapatRun" style="display: none">
           <div class="rapathead">
-            <div>
-              <div class="lbl">Topik</div>
-              <div id="rapatRunTopic" class="rapatTopic"></div>
+            <div class="rh-top">
+              <div class="rh-main">
+                <div class="lbl">Topik</div>
+                <div id="rapatRunTopic" class="rapatTopic"></div>
+                <div class="hint" id="rapatRunStatus"></div>
+              </div>
+              <button class="mini" id="btnRapatStop" style="display: none">Stop</button>
+              <button class="mini" id="btnRapatClose">Tutup</button>
             </div>
-            <div class="hint" id="rapatRunStatus"></div>
           </div>
-          <div id="rapatSteps"></div>
+          <div id="rapatSteps" class="gchat" aria-live="polite"></div>
           <div id="rapatSources"></div>
           <div id="rapatOut"></div>
-          <div class="btnrow">
-            <button class="btn ghost" id="btnRapatStop" style="display: none">Stop</button>
-            <button class="btn" id="btnRapatClose">Tutup</button>
+          <div class="runcomposer">
+            <div class="crow">
+              <textarea
+                id="rapatMsg"
+                rows="1"
+                placeholder="Ikut nimbrung… tempel URL juga boleh"
+              ></textarea>
+              <button class="send" id="btnRapatSend" aria-label="Kirim pesan" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 21l21-9L2 3v7l15 2-15 2z" />
+                </svg>
+              </button>
+            </div>
+            <div class="ghint">
+              Semua agent membaca pesanmu di giliran berikutnya. URL yang kamu tempel otomatis masuk
+              daftar sumber.
+            </div>
           </div>
         </div>
       </section>
