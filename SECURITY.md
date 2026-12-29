@@ -1,29 +1,30 @@
 # Security Policy
 
-## Model keamanan
+## Security model
 
-AI Pocket adalah aplikasi statis **BYOK (Bring Your Own Key)**:
+AI Pocket is a static **BYOK (Bring Your Own Key)** application:
 
-- Tidak ada backend, database, atau environment variable berisi rahasia.
-- API key pengguna hanya ada di `localStorage` browser masing-masing dan dikirim langsung ke Base URL
-  yang diisi pengguna.
-- Tidak ada skrip pihak ketiga, analytics, atau request ke domain lain selain endpoint pilihan pengguna.
+- No application backend, database, or environment variables containing secrets.
+- Users' API keys live only in their own browser's `localStorage` and are sent only to the Base URL they
+  configure.
+- No third-party scripts, analytics, or requests to any domains other than the user's chosen endpoints.
 
-Karena itu, jangan pernah meng-host versi yang menyisipkan API key milikmu sendiri di kode atau
-serverless function publik — key tersebut bisa diambil dan dikuras siapa pun.
+For that reason, never host a version that embeds your own API key in code or in a public serverless
+function—anyone could extract and exhaust that key.
 
-## Pertahanan di sisi klien
+## Client-side defenses
 
-- Semua HTML yang berasal dari model di-escape sebelum dirender (`esc()`); tidak ada `innerHTML` berisi
-  data mentah dari API tanpa escape.
-- URL gambar divalidasi whitelist (`safeImageSrc`): `http(s)` atau `data:image/(png|jpeg|webp|gif|avif|bmp);base64`.
-  Skema `javascript:`, `data:text/html`, `data:image/svg+xml`, `file:`, dan URL protocol-relative ditolak.
-- URL relatif dari server di-resolve ke Base URL pengguna (`normalizeImageUrl`).
-- Tautan keluar selalu `noopener,noreferrer`.
-- Log debug dimasking (`maskSecrets`) dan hanya menyimpan metadata, bukan isi percakapan.
+- All model-generated HTML is escaped before rendering (`esc()`); no API data is inserted into
+  `innerHTML` without escaping.
+- Image URLs are validated against an allowlist (`safeImageSrc`): `http(s)` or
+  `data:image/(png|jpeg|webp|gif|avif|bmp);base64`. The `javascript:`, `data:text/html`,
+  `data:image/svg+xml`, and `file:` schemes, as well as protocol-relative URLs, are rejected.
+- Relative URLs returned by the server are resolved against the user's Base URL (`normalizeImageUrl`).
+- External links always use `noopener,noreferrer`.
+- Debug logs are masked (`maskSecrets`) and store metadata only, never conversation contents.
 
-## Melaporkan kerentanan
+## Reporting a vulnerability
 
-Jangan buka issue publik untuk masalah keamanan. Laporkan lewat
-[GitHub Security Advisories](../../security/advisories/new) pada repo ini (atau DM pemilik repo),
-sertakan langkah reproduksi dan dampaknya. Target respons: 7 hari.
+Do not open a public issue for security problems. Report them through
+[GitHub Security Advisories](../../security/advisories/new) for this repository (or DM the repository
+owner), including reproduction steps and impact. Response target: 7 days.

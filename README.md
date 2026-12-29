@@ -1,194 +1,183 @@
-# AI Pocket
+<div align="center">
 
-Chat AI + generator gambar **OpenAI-compatible** dalam satu halaman web statis, dioptimalkan untuk browser HP.
-Tanpa framework, tanpa CDN, tanpa build step — cukup HTML, CSS, dan JavaScript biasa.
+# 💬 AI Pocket
 
-API key disimpan **hanya di browser pengguna** (localStorage). Proyek ini tidak punya backend dan tidak pernah
-mengirim key ke mana pun selain endpoint yang diisi pengguna sendiri.
+**AI chat, multi-agent meetings, and image generation.**<br>
+Bring your own API key and use any compatible provider.
 
-## Fitur
+![License](https://img.shields.io/badge/license-MIT-blue)
+![Node](https://img.shields.io/badge/tests-node%20%E2%89%A5%2020-339933)
+![Runtime deps](https://img.shields.io/badge/runtime%20deps-0-brightgreen)
+![Build](https://img.shields.io/badge/build%20step-none-lightgrey)
 
-- **Chat multi-sesi** — riwayat tersimpan lokal, judul otomatis, ganti nama, hapus, drawer sesi dengan grup waktu.
-- **Renderer lengkap tanpa library**
-  - Markdown: heading, list bertingkat, checklist, tabel GFM, blockquote, hr, kode blok dengan label bahasa,
-    bold/italic/strike/link, URL mentah.
-  - LaTeX ringan: `\(...\)`, `\[...\]`, `$...$`, `$$...$$`; pecahan, akar, pangkat, sub/sup, matriks, `cases`,
-    `aligned`, simbol, aksen, operator (lim/sum/int), `\ce{...}` untuk kimia.
-  - Blok reasoning model (`think` … `/think`) dilipat otomatis.
-  - Semua HTML dari model di-escape; URL hanya `http(s)` atau `data:image` raster.
-- **Rapat multi-agent ala chat grup** — beberapa AI (provider & model bisa beda per agent) saling menanggapi
-  selama 1–3 putaran dengan pemisah per putaran, lalu juri menyimpulkan keputusan akhir dengan alasan,
-  perbedaan pendapat, sumber yang dipakai, dan klaim tanpa sumber. User bisa ikut nimbrung kapan saja lewat
-  composer: pesan dibaca agent di giliran berikutnya, URL yang ditempel otomatis jadi sumber `[S#]` baru,
-  dan pesan setelah rapat selesai memicu putaran lanjutan + pembaruan keputusan juri. Respons non-streaming,
-  bisa dihentikan, sesi rapat punya drawer (pindah, ganti nama, hapus), riwayat tersimpan lokal (20 terakhir).
-- **Sumber & sitasi** — sumber manual (tempel teks atau `judul | URL | catatan`) dan opsional pencarian web
-  lewat Tavily API Key. Sumber diberi nomor `[S1]`, `[S2]`, …, ditampilkan judul + URL + cuplikan, dan
-  sitasi di jawaban bisa diklik untuk membuka URL aslinya. Prompt melarang mengarang sumber; sitasi yang
-  tidak ada di daftar ditandai merah "tidak dikenal".
-- **Bikin Gambar** — text-to-image & edit/referensi gambar, ukuran preset + custom (`64–4096` px per sisi),
-  format output PNG/JPEG/WebP, fallback konversi saat download.
-- **Lampiran chat** — gambar & file teks (dipotong otomatis), draft tetap ada saat pindah sesi.
-- **Tema Auto / Gelap / Terang** — Auto mengikuti pengaturan gelap-terang HP secara langsung; pilihan
-  tersimpan dan dipasang sebelum halaman dilukis (tanpa kedipan tema).
-- **Banyak provider** — simpan beberapa Base URL + API key sekaligus (mis. OpenAI, OpenRouter, server lokal).
-  Tiap provider punya nama, Base URL, API key, daftar model chat & gambar, dan pilihan model sendiri; ganti
-  provider aktif lewat dropdown di Pengaturan. Permintaan selalu dikirim ke provider aktif saja.
-- **Pengaturan bertab** — Umum (tema, fitur, system prompt), Provider (koneksi & model), Rapat (tab
-  Rapat, Tavily key, default agent/putaran), dan Log. Tombol Simpan menempel di footer.
-- **Log debug** — ring buffer 150 entri di Pengaturan (metadata saja, rahasia dimasking), tombol Salin & Hapus.
-- **Dev server** — auto-reload saat file berubah, bisa dibuka dari HP di Wi-Fi yang sama.
+</div>
 
-## Struktur proyek
+---
 
-```
-.
-├── index.html                  # struktur halaman saja (tanpa CSS/JS inline)
-├── assets/
-│   ├── css/
-│   │   ├── base.css            # variabel tema, reset, kontrol form
-│   │   ├── layout.css          # top bar, view, composer, nav, toast
-│   │   ├── chat.css            # bubble chat, markdown, tabel, kode
-│   │   ├── math.css            # tampilan rumus (pecahan, matriks, aksen, ...)
-│   │   └── components.css      # tab gambar, settings sheet, drawer, sheet aksi, lampiran
-│   └── js/                     # script klasik, dimuat berurutan (defer) — urutan = dependensi
-│       ├── theme.js            # Auto/Gelap/Terang, dipasang di <head> sebelum render
-│       ├── config.js           # konstanta, daftar provider, state (cfg/sessions), localStorage
-│       ├── dom.js              # helper DOM ($, el, toast, esc)
-│       ├── log.js              # log debug, masking rahasia, util URL/error
-│       ├── math.js             # renderer LaTeX + kimia
-│       ├── markdown.js         # parser markdown & blok think
-│       ├── navigation.js       # tab & feature flag
-│       ├── settings.js         # settings sheet + log viewer
-│       ├── chat.js             # state chat, lampiran, render bubble
-│       ├── sessions.js         # drawer sesi, rename, hapus, switch
-│       ├── composer.js         # kirim chat (fetch /chat/completions)
-│       ├── image.js            # bikin gambar, validasi URL, konversi format
-│       ├── rapat.js            # rapat multi-agent, sumber/sitasi, riwayat
-│       └── main.js             # inisialisasi + error handler global
-├── tests/                      # uji jsdom (node:test)
-├── dev-server.py               # server lokal stdlib + auto-reload
-├── package.json
-├── LICENSE                     # MIT
-└── README.md
-```
+## Why AI Pocket?
 
-Semua JavaScript memakai `"use strict"` dan berbagi scope global yang sama (script klasik). Urutan `<script defer>`
-di `index.html` adalah urutan dependensi — jangan diacak tanpa memeriksa rujukan antar-file.
+- **Lightweight.** Plain HTML, CSS, and JavaScript. No frameworks, CDNs, or bundlers.
+- **BYOK.** API keys are stored in your device's `localStorage`. No application backend or analytics.
+- **Provider freedom.** OpenAI, OpenRouter, a local server, or any compatible provider.
 
-## Menjalankan lokal
+## Quick start
 
-Butuh Python 3 (stdlib saja):
+All you need is Python 3:
 
 ```bash
-python3 dev-server.py          # default port 8080
-# buka http://127.0.0.1:8080/
+python3 dev-server.py        # or: python3 dev-server.py 3000
 ```
 
-Atau server statis lain:
+1. Open `http://127.0.0.1:8080/` (from a phone, use the `HP/LAN` address printed in the terminal).
+2. Go to **⚙ Settings → Provider** (labeled **Pengaturan → Provider** in the UI).
+3. Enter the **Base URL** (e.g. `https://api.openai.com/v1`), **API Key**, and model, then click **Save**.
 
-```bash
-npx serve .                    # atau: python3 -m http.server 8080
+> [!WARNING]
+> By default, `dev-server.py` listens on `0.0.0.0` and serves **every file in the folder**,
+> including hidden files and logs. Use it only on trusted networks, or restrict it with
+> `AIPOCKET_HOST=127.0.0.1`.
+
+## Features
+
+|                             |                                                                                                          |
+| --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 💬 **Multi-session chat**   | Local history, automatic titles, image and text file attachments                                         |
+| 🧑‍⚖️ **Multi-agent meetings** | 2–5 agents (each with its own provider/model), 1–3 rounds, then a judge decides. You can jump in anytime |
+| 🔗 **Source citations**     | Manual or web sources (Tavily), numbered `[S#]`. Unknown citations are highlighted in red                |
+| 🎨 **Image generation**     | Text-to-image and reference-based editing; PNG/JPEG/WebP. Disabled by default                            |
+| 🧮 **Built-in renderer**    | Markdown, GFM tables, a LaTeX subset, `\ce{...}`, `think` reasoning blocks                               |
+| 🔀 **Multi-provider**       | Up to 20 providers, each with its own key and model list                                                 |
+| 🪵 **Debug log**            | Last 150 entries, with secrets masked                                                                    |
+
+One meeting costs **(number of agents × rounds) + 1** model calls. Each follow-up message you send after
+the meeting ends starts another round plus a judge call.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    B["Browser<br/>(UI + localStorage)"] -->|"/chat/completions<br/>/images/*"| P["Provider<br/>OpenAI-compatible"]
+    B -.->|optional| T["Tavily Search"]
+    B -.->|if CORS is rejected| X["dev-server.py<br/>/proxy"] -.-> P
 ```
 
-Lalu buka Pengaturan → pilih/tambah provider, isi Base URL (mis. `https://api.openai.com/v1`), API key, pilih model → Simpan.
+All scripts are _classic scripts_ sharing a single global scope. **The order of `<script defer>` tags in
+`index.html` is the dependency order.**
 
-## Deploy ke Vercel
-
-Situs ini murni statis, tidak perlu build command:
-
-1. Import repo ini di Vercel.
-2. Framework preset: **Other**; Build Command kosong; Output Directory: `.` (root).
-3. Jangan menambahkan environment variable berisi API key. Key adalah milik pengunjung masing-masing.
-
-Tidak perlu `vercel.json`. Kalau mau hardening tambahan, CSP bisa dipasang lewat header dengan
-`connect-src *` (karena Base URL ditentukan pengguna) dan `img-src https: data: blob:`.
-
-## Privasi & keamanan (BYOK)
-
-- **Tidak ada server API.** Permintaan `fetch` dikirim langsung dari browser ke Base URL yang diisi pengguna.
-- API key, riwayat chat/rapat, dan pengaturan tersimpan di `localStorage` perangkat pengguna
-  (`aipocket.config.v1`, `aipocket.sessions.v2`, `aipocket.logs.v1`, `aipocket.rapat.v1`).
-- Kalau Tavily API Key diisi dan "Cari sumber web" aktif, topik + pertanyaan rapat dikirim ke
-  `https://api.tavily.com/search` (tanpa API key provider). Tanpa key, pencarian web dilewati.
-- Log debug hanya metadata; `maskSecrets()` menyamarkan pola `sk-…`, `Bearer …`, `key=…`, `token=…`.
-- URL gambar dari respons server divalidasi (`safeImageSrc`): hanya `http(s)` atau `data:image/(png|jpeg|webp|gif|avif|bmp);base64`.
-- Tautan eksternal dibuka dengan `noopener,noreferrer`.
-- Jangan pernah menaruh API key di kode, `.env`, atau serverless function publik — itu bisa dikuras orang lain.
-
-Detail pelaporan kerentanan ada di [SECURITY.md](SECURITY.md).
-
-## Pengembangan
-
-```bash
-npm install
-npm test              # node --test tests/*.test.mjs (jsdom)
-npm run format        # prettier --write .
-npm run format:check  # cek format
-```
-
-Tes berjalan di jsdom tanpa jaringan: `tests/helpers/app.mjs` meng-inline seluruh CSS/JS dari `index.html`
-lalu mem-boot aplikasi, dengan `fetch` dimock.
-
-## Proxy untuk provider yang menolak CORS/CSRF
-
-Frontend tetap 100% statis; proxy hanya lapisan tambahan supaya browser bisa memakai provider yang menolak
-origin aplikasi (mis. Subgate yang membalas `403` pada preflight `OPTIONS`). `dev-server.py` sudah menyertakan
-proxy opsional:
-
-```bash
-python3 dev-server.py 8080
-# proxy: /proxy/v1 -> https://subgate.web.id/v1 (default upstream)
-```
-
-Di Pengaturan → Provider, isi Base URL dengan alamat proxy dari perangkat yang dipakai:
-
-- di PC yang sama: `http://127.0.0.1:8080/proxy/v1`
-- dari HP di Wi-Fi yang sama: `http://<ip-pc>:8080/proxy/v1` (lihat baris `HP/LAN` saat dev-server start)
-
-API key tetap disimpan di browser dan dikirim sebagai header `Authorization`; proxy hanya meneruskan ke
-upstream tetap (`AIPOCKET_PROXY_TARGET`, default `https://subgate.web.id`), tidak menyimpan/mencatat key atau
-body, dan menambahkan header CORS untuk WebView. Untuk upstream lain, jalankan dengan env tersebut. Proxy ini
-untuk jaringan lokal/tepercaya — jangan diekspos ke internet tanpa autentikasi/rate limit. Kalau frontend
-dihosting statis di tempat lain, siapkan proxy kecil dengan perilaku yang sama di depan provider.
-
-### VPS sendiri + HTTPS (Caddy)
-
-Kalau punya VPS dan domain, frontend statis dan proxy bisa dijalankan sekaligus di VPS itu tanpa Vercel
-dan tanpa Cloudflare:
-
-1. Arahkan A record domain ke IP VPS.
-2. Salin folder ini ke VPS, lalu jalankan server di localhost saja:
-   `AIPOCKET_HOST=127.0.0.1 python3 dev-server.py 8080` (atau lewat systemd).
-3. Pasang Caddy dan arahkan domain ke `127.0.0.1:8080`; Caddy mengurus sertifikat HTTPS otomatis:
+<details>
+<summary><b>Project structure</b></summary>
 
 ```text
+.
+├── index.html              # markup
+├── assets/
+│   ├── css/                # base, layout, chat, math, components
+│   └── js/
+│       ├── theme.js        # theme, loaded in <head>
+│       ├── config.js       # state, migration, localStorage
+│       ├── dom.js          # DOM helpers
+│       ├── log.js          # logging, masking, URL/error utilities
+│       ├── math.js         # LaTeX + chemistry renderer
+│       ├── markdown.js     # markdown renderer
+│       ├── navigation.js   # tabs and feature flags
+│       ├── settings.js     # settings panel
+│       ├── chat.js         # message bubbles and attachments
+│       ├── sessions.js     # session drawer
+│       ├── composer.js     # send chat messages
+│       ├── image.js        # image generation, validation, conversion
+│       ├── rapat.js        # multi-agent meetings and citations
+│       └── main.js         # initialization
+├── tests/                  # node:test + jsdom
+└── dev-server.py           # static server, auto-reload, proxy
+```
+
+</details>
+
+## Deployment
+
+### Static hosting (Vercel, etc.)
+
+Import the repository, select the **Other** preset, leave Build Command empty, and set the Output
+Directory to `.`. Do not put API keys in environment variables, and do not host a proxy on Vercel (its usage
+policy prohibits it).
+
+### VPS + Caddy (with proxy)
+
+Copy **only** `index.html` and `assets/` into the public folder, let Caddy serve them, and forward only
+`/proxy/*` to `dev-server.py`:
+
+```bash
+AIPOCKET_HOST=127.0.0.1 python3 dev-server.py 8080
+```
+
+```caddyfile
 ai.example.com {
-    reverse_proxy 127.0.0.1:8080
+    handle /proxy/* {
+        reverse_proxy 127.0.0.1:8080
+    }
+    handle {
+        root * /srv/ai-pocket-public
+        file_server
+    }
 }
 ```
 
-4. Buka `https://ai.example.com`, lalu isi Base URL provider Subgate dengan
-   `https://ai.example.com/proxy/v1`. Browser, proxy, dan upstream jadi satu alur HTTPS; API key tetap
-   tersimpan di browser.
+Then set the provider Base URL to `https://ai.example.com/proxy/v1`.
 
-Cloudflare tidak wajib; kalau domainnya kebetulan di Cloudflare, cukup pakai DNS-only (atau SSL Full
-strict) supaya Caddy bisa menerbitkan sertifikat.
+## CORS proxy
 
-## Batasan
+Some providers reject requests from browsers (shown as _"Tidak bisa terhubung ke server"_ — unable to
+connect to the server). Point the Base URL to `http://<host>:8080/proxy/v1`.
 
-- Hanya endpoint kompatibel OpenAI (`/chat/completions`, `/images/generations`, `/images/edits`).
-- Tidak ada streaming respons (menunggu JSON lengkap), termasuk saat rapat multi-agent.
-- Pencarian web butuh Tavily API Key milik pengguna; tanpa itu rapat hanya memakai sumber manual.
-- Karena request dikirim langsung dari browser, provider harus mengizinkan CORS/Origin aplikasi. Server yang
-  menolak origin (mis. membalas 403 CSRF saat preflight `OPTIONS`) akan muncul sebagai "Failed to fetch"; pakai
-  provider yang mengizinkan atau lewatkan lewat proxy `dev-server.py` (`/proxy/v1`, lihat bagian di atas).
-  Pesan error rapat sekarang menyertakan URL endpoint dan petunjuk CORS/CSRF.
-- Pembersihan sitasi bergantung pada kepatuhan model menulis `[S1]`; sitasi yang tidak ada di daftar
-  ditandai "tidak dikenal" dan tidak dijadikan tautan.
-- Renderer LaTeX adalah subset ringan, bukan KaTeX/MathJax penuh.
-- Konversi format gambar memakai `<canvas>`; kalau browser tidak mendukung, file asli yang diunduh.
+| Environment variable     | Default                  | Purpose                     |
+| ------------------------ | ------------------------ | --------------------------- |
+| `AIPOCKET_HOST`          | `0.0.0.0`                | Bind address                |
+| `AIPOCKET_PROXY_TARGET`  | `https://subgate.web.id` | Upstream, **without** `/v1` |
+| `AIPOCKET_PROXY_TIMEOUT` | `180`                    | Upstream timeout (seconds)  |
 
-## Lisensi
+The proxy forwards the `Authorization` header without storing keys or request bodies. It has **no
+authentication or rate limiting**, so anyone who can reach it can use it as a relay to the upstream.
 
-[MIT](LICENSE)
+## Privacy & security
+
+- Requests are sent to the active provider (or to each agent's provider during a meeting).
+- When web search is enabled and a Tavily key is set, the meeting topic and question are sent to
+  `api.tavily.com`.
+- API keys are stored **unencrypted** in `localStorage`. Do not use on shared devices.
+- Model output is escaped, image URLs are validated, and external links use `noopener,noreferrer`.
+
+For vulnerability reporting, see [SECURITY.md](SECURITY.md).
+
+## Development
+
+```bash
+npm install
+npm test               # node:test + jsdom, fetch mocked
+npm run format         # prettier --write .
+npm run format:check
+```
+
+CI runs format checks and tests on every pull request and every push to `main`.
+
+**Contributing:** create a branch, add tests for behavior changes, make sure `npm test` and
+`npm run format:check` pass, then open a pull request.
+
+## Screenshots
+
+|                                             Chat                                              |                                               Multi-agent meetings                                               |                                              Image generation                                              |
+| :-------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------------: | :--------------------------------------------------------------------------------------------------------: |
+| <img src="docs/screenshots/chat-dark.png" alt="AI Pocket chat view in dark mode" width="250"> | <img src="docs/screenshots/rapat-dark-v2.png" alt="AI Pocket multi-agent meeting view in dark mode" width="250"> | <img src="docs/screenshots/image-dark.png" alt="AI Pocket image generation view in dark mode" width="250"> |
+
+_Demo data shown; the application interface is currently in Indonesian. Image generation is opt-in in Settings → General._
+
+## Limitations
+
+- Only the `/chat/completions`, `/images/generations`, and `/images/edits` endpoints are supported.
+- No streaming yet; responses are awaited in full.
+- Regular chat does not have a Stop button yet (meetings do).
+- LaTeX is a lightweight subset, not a replacement for KaTeX/MathJax.
+- Limits: 50 chat sessions and 20 meetings.
+
+## License
+
+[MIT](LICENSE) © 2026 [rafiikysn](https://github.com/rafiikysn)

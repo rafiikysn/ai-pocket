@@ -718,3 +718,9 @@ test("rapat: user nimbrung saat rapat berjalan — bubble masuk sebelum agent se
   assert.equal(d.querySelectorAll("#rapatSteps .gmsg.user").length, 2);
   assert.equal(d.querySelectorAll("#rapatOut .stepcard.verdict").length, 1);
 });
+
+test("rapat: composer memakai placeholder default Tulis pesan", async () => {
+  const a = boot({ fetch: async () => jsonRes({}, 404) });
+  await a.sleep(20);
+  assert.equal(a.$("#rapatMsg").placeholder, "Tulis pesan…");
+});
