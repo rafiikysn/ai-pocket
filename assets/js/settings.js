@@ -131,6 +131,35 @@ document
   .querySelectorAll("#themeSeg button")
   .forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.themeChoice)));
 
+/* ── Tab di dalam Pengaturan ── */
+const SET_TABS = ["umum", "provider", "rapat", "log"];
+function setSettingsTab(name) {
+  const tab = SET_TABS.includes(name) ? name : "umum";
+  document.querySelectorAll("#setTabs button").forEach((b) => {
+    const on = b.dataset.settab === tab;
+    b.classList.toggle("on", on);
+    b.setAttribute("aria-selected", on ? "true" : "false");
+  });
+  document
+    .querySelectorAll(".tpane")
+    .forEach((p) => p.classList.toggle("on", p.dataset.setpane === tab));
+}
+document
+  .querySelectorAll("#setTabs button")
+  .forEach((b) => b.addEventListener("click", () => setSettingsTab(b.dataset.settab)));
+
+function renderRapatSettings() {
+  const r = cfg.rapat;
+  $("#setRapatEnabled").checked = cfg.rapatEnabled;
+  $("#rapatFlagHint").textContent = cfg.rapatEnabled
+    ? "Tab Rapat aktif di navigasi bawah."
+    : "Tab Rapat sedang tersembunyi.";
+  $("#setTavily").value = r.tavilyKey || "";
+  $("#setTavily").type = "password";
+  fillSelect($("#setRapatAgents"), ["2", "3", "4", "5"], String(r.agentCount));
+  fillSelect($("#setRapatRounds"), ["1", "2", "3"], String(r.rounds));
+}
+
 function openSettings() {
   provBackup = JSON.stringify({ providers: cfg.providers, curProvider: cfg.curProvider });
   renderThemeSeg();
@@ -143,7 +172,9 @@ function openSettings() {
     : "Tab Bikin Gambar sedang tersembunyi.";
   fillProviderForm();
   applyCfgToImgOpts();
+  renderRapatSettings();
   renderLogs();
+  setSettingsTab("umum");
   sheet.classList.add("on");
 }
 
@@ -229,6 +260,20 @@ function setImgFeature(on, silent) {
 }
 $("#setImgEnabled").addEventListener("change", () => setImgFeature($("#setImgEnabled").checked));
 
+$("#setRapatEnabled").addEventListener("change", () => {
+  cfg.rapatEnabled = $("#setRapatEnabled").checked === true;
+  saveCfg();
+  renderRapatSettings();
+  applyFeatureFlags();
+  log("cfg", "Fitur rapat: " + (cfg.rapatEnabled ? "aktif" : "mati"));
+  toast(cfg.rapatEnabled ? "Tab Rapat aktif." : "Tab Rapat disembunyikan.", "ok");
+});
+
+$("#btnTavilyEye").addEventListener("click", () => {
+  const inp = $("#setTavily");
+  inp.type = inp.type === "password" ? "text" : "password";
+});
+
 $("#btnEye").addEventListener("click", () => {
   const inp = $("#setKey");
   inp.type = inp.type === "password" ? "text" : "password";
@@ -291,9 +336,13 @@ $("#btnSave").addEventListener("click", () => {
   cfg.system = $("#setSys").value;
   cfg.imgEditMode = $("#setImgMode").value || "auto";
   cfg.imgEnabled = $("#setImgEnabled").checked === true;
+  cfg.rapat.agentCount = Number($("#setRapatAgents").value) || 3;
+  cfg.rapat.rounds = Number($("#setRapatRounds").value) || 2;
+  cfg.rapat.tavilyKey = $("#setTavily").value.trim();
   saveCfg();
   refreshModelSelects();
   applyFeatureFlags();
+  if (typeof refreshRapatSetup === "function") refreshRapatSetup();
   provBackup = null;
   sheet.classList.remove("on");
   const p = activeProvider();

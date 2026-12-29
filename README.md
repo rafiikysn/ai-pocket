@@ -16,6 +16,14 @@ mengirim key ke mana pun selain endpoint yang diisi pengguna sendiri.
     `aligned`, simbol, aksen, operator (lim/sum/int), `\ce{...}` untuk kimia.
   - Blok reasoning model (`think` … `/think`) dilipat otomatis.
   - Semua HTML dari model di-escape; URL hanya `http(s)` atau `data:image` raster.
+- **Rapat multi-agent** — debat beberapa AI (provider & model bisa beda per agent) selama 1–3 putaran,
+  lalu juri menyimpulkan keputusan akhir dengan alasan, perbedaan pendapat, sumber yang dipakai, dan
+  klaim tanpa sumber. Respons non-streaming dengan progres per agent, bisa dihentikan, dan riwayat
+  tersimpan lokal (20 rapat terakhir).
+- **Sumber & sitasi** — sumber manual (tempel teks atau `judul | URL | catatan`) dan opsional pencarian web
+  lewat Tavily API Key. Sumber diberi nomor `[S1]`, `[S2]`, …, ditampilkan judul + URL + cuplikan, dan
+  sitasi di jawaban bisa diklik untuk membuka URL aslinya. Prompt melarang mengarang sumber; sitasi yang
+  tidak ada di daftar ditandai merah "tidak dikenal".
 - **Bikin Gambar** — text-to-image & edit/referensi gambar, ukuran preset + custom (`64–4096` px per sisi),
   format output PNG/JPEG/WebP, fallback konversi saat download.
 - **Lampiran chat** — gambar & file teks (dipotong otomatis), draft tetap ada saat pindah sesi.
@@ -24,7 +32,8 @@ mengirim key ke mana pun selain endpoint yang diisi pengguna sendiri.
 - **Banyak provider** — simpan beberapa Base URL + API key sekaligus (mis. OpenAI, OpenRouter, server lokal).
   Tiap provider punya nama, Base URL, API key, daftar model chat & gambar, dan pilihan model sendiri; ganti
   provider aktif lewat dropdown di Pengaturan. Permintaan selalu dikirim ke provider aktif saja.
-- **Pengaturan fleksibel** — daftar model chat & gambar per provider, system prompt, toggle fitur gambar.
+- **Pengaturan bertab** — Umum (tema, fitur, system prompt), Provider (koneksi & model), Rapat (tab
+  Rapat, Tavily key, default agent/putaran), dan Log. Tombol Simpan menempel di footer.
 - **Log debug** — ring buffer 150 entri di Pengaturan (metadata saja, rahasia dimasking), tombol Salin & Hapus.
 - **Dev server** — auto-reload saat file berubah, bisa dibuka dari HP di Wi-Fi yang sama.
 
@@ -53,6 +62,7 @@ mengirim key ke mana pun selain endpoint yang diisi pengguna sendiri.
 │       ├── sessions.js         # drawer sesi, rename, hapus, switch
 │       ├── composer.js         # kirim chat (fetch /chat/completions)
 │       ├── image.js            # bikin gambar, validasi URL, konversi format
+│       ├── rapat.js            # rapat multi-agent, sumber/sitasi, riwayat
 │       └── main.js             # inisialisasi + error handler global
 ├── tests/                      # uji jsdom (node:test)
 ├── dev-server.py               # server lokal stdlib + auto-reload
@@ -95,8 +105,10 @@ Tidak perlu `vercel.json`. Kalau mau hardening tambahan, CSP bisa dipasang lewat
 ## Privasi & keamanan (BYOK)
 
 - **Tidak ada server API.** Permintaan `fetch` dikirim langsung dari browser ke Base URL yang diisi pengguna.
-- API key, riwayat chat, dan pengaturan tersimpan di `localStorage` perangkat pengguna
-  (`aipocket.config.v1`, `aipocket.sessions.v2`, `aipocket.logs.v1`).
+- API key, riwayat chat/rapat, dan pengaturan tersimpan di `localStorage` perangkat pengguna
+  (`aipocket.config.v1`, `aipocket.sessions.v2`, `aipocket.logs.v1`, `aipocket.rapat.v1`).
+- Kalau Tavily API Key diisi dan "Cari sumber web" aktif, topik + pertanyaan rapat dikirim ke
+  `https://api.tavily.com/search` (tanpa API key provider). Tanpa key, pencarian web dilewati.
 - Log debug hanya metadata; `maskSecrets()` menyamarkan pola `sk-…`, `Bearer …`, `key=…`, `token=…`.
 - URL gambar dari respons server divalidasi (`safeImageSrc`): hanya `http(s)` atau `data:image/(png|jpeg|webp|gif|avif|bmp);base64`.
 - Tautan eksternal dibuka dengan `noopener,noreferrer`.
@@ -119,7 +131,10 @@ lalu mem-boot aplikasi, dengan `fetch` dimock.
 ## Batasan
 
 - Hanya endpoint kompatibel OpenAI (`/chat/completions`, `/images/generations`, `/images/edits`).
-- Tidak ada streaming respons (menunggu JSON lengkap).
+- Tidak ada streaming respons (menunggu JSON lengkap), termasuk saat rapat multi-agent.
+- Pencarian web butuh Tavily API Key milik pengguna; tanpa itu rapat hanya memakai sumber manual.
+- Pembersihan sitasi bergantung pada kepatuhan model menulis `[S1]`; sitasi yang tidak ada di daftar
+  ditandai "tidak dikenal" dan tidak dijadikan tautan.
 - Renderer LaTeX adalah subset ringan, bukan KaTeX/MathJax penuh.
 - Konversi format gambar memakai `<canvas>`; kalau browser tidak mendukung, file asli yang diunduh.
 

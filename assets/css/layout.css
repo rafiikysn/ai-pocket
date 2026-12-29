@@ -144,7 +144,7 @@ nav button.on {
   position: fixed;
   left: 12px;
   right: 12px;
-  bottom: calc(78px + var(--sa-b));
+  bottom: calc(132px + var(--sa-b));
   z-index: 60;
   display: none;
 }

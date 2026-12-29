@@ -155,6 +155,97 @@
           <div id="imgOut"></div>
         </div>
       </section>
+
+      <!-- ══ TAB 3: RAPAT ══ -->
+      <section class="view" id="viewRapat">
+        <div class="bar">
+          <select id="rapatView" aria-label="Riwayat rapat"></select>
+          <button class="mini" id="btnRapatNew" title="Rapat baru">Baru</button>
+        </div>
+        <div class="pane" id="rapatSetup">
+          <div>
+            <div class="lbl">Topik</div>
+            <input
+              id="rapatTopic"
+              type="text"
+              placeholder="mis. Jahe kurangi mual / Makan siang hemat"
+              autocapitalize="off"
+            />
+          </div>
+          <div>
+            <div class="lbl">Pertanyaan</div>
+            <textarea
+              id="rapatQuestion"
+              rows="3"
+              placeholder="Apa yang mau diputuskan? Tulis jelas biar agent fokus."
+            ></textarea>
+          </div>
+          <div>
+            <div class="lbl">
+              Sumber manual (opsional) — satu per baris: judul | URL | catatan, atau tempel teks
+            </div>
+            <textarea
+              id="rapatManual"
+              rows="3"
+              placeholder="WHO | https://contoh.id/artikel | catatan singkat&#10;Atau tempel teks catatan bebas"
+            ></textarea>
+          </div>
+          <div class="grid2">
+            <div>
+              <div class="lbl">Jumlah agent</div>
+              <select id="rapatAgents">
+                <option value="2">2</option>
+                <option value="3" selected>3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+              </select>
+            </div>
+            <div>
+              <div class="lbl">Putaran debat</div>
+              <select id="rapatRounds">
+                <option value="1">1</option>
+                <option value="2" selected>2</option>
+                <option value="3">3</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <div class="lbl">Juri (penyimpul keputusan)</div>
+            <select id="rapatJudge"></select>
+          </div>
+          <label class="switch">
+            <span class="stxt"
+              ><b>Cari sumber web (Tavily)</b
+              ><span
+                >Butuh Tavily API Key di Pengaturan → Rapat. Tanpa key, sumber manual saja.</span
+              ></span
+            >
+            <input type="checkbox" id="rapatWebSearch" checked />
+          </label>
+          <div id="rapatAgentBox"></div>
+          <button class="btn" id="btnRapatStart">Mulai Rapat</button>
+          <div class="hint">
+            Setiap agent memakai provider & model sendiri. Biaya = jumlah agent × putaran + 1
+            (juri).
+          </div>
+        </div>
+        <div class="pane" id="rapatRun" style="display: none">
+          <div class="rapathead">
+            <div>
+              <div class="lbl">Topik</div>
+              <div id="rapatRunTopic" class="rapatTopic"></div>
+            </div>
+            <div class="hint" id="rapatRunStatus"></div>
+          </div>
+          <div id="rapatSteps"></div>
+          <div id="rapatSources"></div>
+          <div id="rapatOut"></div>
+          <div class="btnrow">
+            <button class="btn ghost" id="btnRapatStop" style="display: none">Stop</button>
+            <button class="btn" id="btnRapatClose">Tutup / Rapat Baru</button>
+          </div>
+        </div>
+      </section>
     </main>
 
     <nav>
@@ -174,6 +265,14 @@
         </svg>
         Bikin Gambar
       </button>
+      <button data-tab="rapat">
+        <svg viewBox="0 0 24 24">
+          <path
+            d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"
+          />
+        </svg>
+        Rapat
+      </button>
     </nav>
 
     <!-- ══ SETTINGS SHEET ══ -->
@@ -190,174 +289,254 @@
             </svg>
           </button>
         </div>
+        <div class="tabs" id="setTabs" role="tablist" aria-label="Bagian pengaturan">
+          <button type="button" data-settab="umum" class="on" role="tab">Umum</button>
+          <button type="button" data-settab="provider" role="tab">Provider</button>
+          <button type="button" data-settab="rapat" role="tab">Rapat</button>
+          <button type="button" data-settab="log" role="tab">Log</button>
+        </div>
         <div class="bd">
-          <div class="sec">
-            <h3>Tampilan</h3>
-            <div class="seg" id="themeSeg" role="group" aria-label="Pilih tema">
-              <button type="button" data-theme-choice="auto">Auto</button>
-              <button type="button" data-theme-choice="dark">Gelap</button>
-              <button type="button" data-theme-choice="light">Terang</button>
-            </div>
-            <div class="hint" id="themeHint">Auto mengikuti pengaturan gelap/terang HP.</div>
-          </div>
-
-          <div class="sec">
-            <h3>Fitur</h3>
-            <label class="switch">
-              <span class="stxt"
-                ><b>Bikin Gambar (Image Gen)</b
-                ><span>Tampilkan tab Bikin Gambar di navigasi bawah</span></span
-              >
-              <input type="checkbox" id="setImgEnabled" />
-            </label>
-            <div class="hint" id="imgFlagHint">Tab Bikin Gambar sedang tersembunyi.</div>
-          </div>
-
-          <div class="sec">
-            <h3>Provider</h3>
-            <div class="field">
-              <div class="lbl">Provider aktif</div>
-              <div class="provrow">
-                <select id="setProv" aria-label="Pilih provider aktif"></select>
-                <button
-                  class="iconbtn provbtn"
-                  id="btnProvAdd"
-                  title="Tambah provider"
-                  aria-label="Tambah provider"
-                >
-                  +
-                </button>
-                <button
-                  class="iconbtn provbtn"
-                  id="btnProvDel"
-                  title="Hapus provider"
-                  aria-label="Hapus provider"
-                >
-                  −
-                </button>
-              </div>
-              <div class="hint" id="provHint">1 provider tersimpan.</div>
-            </div>
-            <div class="field">
-              <div class="lbl">Nama provider</div>
-              <input
-                id="setProvName"
-                type="text"
-                placeholder="mis. OpenAI, OpenRouter, Server lokal"
-                autocapitalize="off"
-                autocorrect="off"
-                spellcheck="false"
-              />
-            </div>
-            <div class="field">
-              <div class="lbl">Base URL</div>
-              <input
-                id="setBase"
-                type="url"
-                inputmode="url"
-                autocapitalize="off"
-                autocorrect="off"
-                spellcheck="false"
-                placeholder="https://api.openai.com/v1"
-              />
-              <div class="hint" id="epPreview">Endpoint: —</div>
-            </div>
-            <div class="field">
-              <div class="lbl">API Key</div>
-              <div class="pwrap">
-                <input
-                  id="setKey"
-                  type="password"
-                  autocomplete="off"
-                  autocapitalize="off"
-                  spellcheck="false"
-                  placeholder="sk-…"
-                />
-                <button id="btnEye" aria-label="Lihat API key">
-                  <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                    <path
-                      d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"
-                    />
-                  </svg>
-                </button>
-              </div>
-            </div>
-            <div class="hint">
-              Bisa tambah banyak provider; Base URL, API Key, dan daftar model disimpan terpisah per
-              provider di localStorage browser HP ini. Permintaan dikirim cuma ke Base URL provider
-              yang aktif.
-            </div>
-          </div>
-
-          <div class="sec">
-            <h3>System Prompt</h3>
-            <textarea
-              id="setSys"
-              rows="4"
-              placeholder="Misal: Kamu asisten yang ramah dan menjawab singkat."
-            ></textarea>
-          </div>
-
-          <div class="sec">
-            <h3>Model Chat</h3>
-            <div class="addrow">
-              <input
-                id="newChatModel"
-                placeholder="nama model, mis. gpt-4o-mini"
-                autocapitalize="off"
-                autocorrect="off"
-                spellcheck="false"
-              />
-              <button id="addChatModel" aria-label="Tambah model chat">+</button>
-            </div>
-            <div class="chips" id="chatModelList"></div>
-          </div>
-
-          <div id="imgSettings">
+          <div class="tpane on" data-setpane="umum">
             <div class="sec">
-              <h3>Model Gambar</h3>
-              <div class="addrow">
+              <h3>Tampilan</h3>
+              <div class="seg" id="themeSeg" role="group" aria-label="Pilih tema">
+                <button type="button" data-theme-choice="auto">Auto</button>
+                <button type="button" data-theme-choice="dark">Gelap</button>
+                <button type="button" data-theme-choice="light">Terang</button>
+              </div>
+              <div class="hint" id="themeHint">Auto mengikuti pengaturan gelap/terang HP.</div>
+            </div>
+
+            <div class="sec">
+              <h3>Fitur</h3>
+              <label class="switch">
+                <span class="stxt"
+                  ><b>Bikin Gambar (Image Gen)</b
+                  ><span>Tampilkan tab Bikin Gambar di navigasi bawah</span></span
+                >
+                <input type="checkbox" id="setImgEnabled" />
+              </label>
+              <div class="hint" id="imgFlagHint">Tab Bikin Gambar sedang tersembunyi.</div>
+            </div>
+          </div>
+
+          <div class="tpane" data-setpane="provider">
+            <div class="sec">
+              <h3>Provider</h3>
+              <div class="field">
+                <div class="lbl">Provider aktif</div>
+                <div class="provrow">
+                  <select id="setProv" aria-label="Pilih provider aktif"></select>
+                  <button
+                    class="iconbtn provbtn"
+                    id="btnProvAdd"
+                    title="Tambah provider"
+                    aria-label="Tambah provider"
+                  >
+                    +
+                  </button>
+                  <button
+                    class="iconbtn provbtn"
+                    id="btnProvDel"
+                    title="Hapus provider"
+                    aria-label="Hapus provider"
+                  >
+                    −
+                  </button>
+                </div>
+                <div class="hint" id="provHint">1 provider tersimpan.</div>
+              </div>
+              <div class="field">
+                <div class="lbl">Nama provider</div>
                 <input
-                  id="newImgModel"
-                  placeholder="nama model, mis. dall-e-3"
+                  id="setProvName"
+                  type="text"
+                  placeholder="mis. OpenAI, OpenRouter, Server lokal"
                   autocapitalize="off"
                   autocorrect="off"
                   spellcheck="false"
                 />
-                <button id="addImgModel" aria-label="Tambah model gambar">+</button>
               </div>
-              <div class="chips" id="imgModelList"></div>
-              <div class="field" style="margin-top: 14px">
-                <div class="lbl">Cara kirim gambar referensi (edit gambar)</div>
-                <select id="setImgMode">
-                  <option value="auto">
-                    Otomatis — coba /images/generations lalu /images/edits
-                  </option>
-                  <option value="gen">Selalu /images/generations + field "image"</option>
-                  <option value="edit">Selalu /images/edits (multipart)</option>
-                </select>
+              <div class="field">
+                <div class="lbl">Base URL</div>
+                <input
+                  id="setBase"
+                  type="url"
+                  inputmode="url"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                  placeholder="https://api.openai.com/v1"
+                />
+                <div class="hint" id="epPreview">Endpoint: —</div>
+              </div>
+              <div class="field">
+                <div class="lbl">API Key</div>
+                <div class="pwrap">
+                  <input
+                    id="setKey"
+                    type="password"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="sk-…"
+                  />
+                  <button id="btnEye" aria-label="Lihat API key">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                      <path
+                        d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"
+                      />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+              <div class="hint">
+                Bisa tambah banyak provider; Base URL, API Key, dan daftar model disimpan terpisah
+                per provider di localStorage browser HP ini. Permintaan dikirim cuma ke Base URL
+                provider yang aktif.
+              </div>
+            </div>
+          </div>
+
+          <div class="tpane" data-setpane="rapat">
+            <div class="sec">
+              <h3>Rapat multi-agent</h3>
+              <label class="switch">
+                <span class="stxt"
+                  ><b>Tampilkan tab Rapat</b
+                  ><span>Debat beberapa AI lalu ambil keputusan akhir</span></span
+                >
+                <input type="checkbox" id="setRapatEnabled" />
+              </label>
+              <div class="hint" id="rapatFlagHint">Tab Rapat sedang tersembunyi.</div>
+            </div>
+            <div class="sec">
+              <h3>Sumber web (opsional)</h3>
+              <div class="field">
+                <div class="lbl">Tavily API Key</div>
+                <div class="pwrap">
+                  <input
+                    id="setTavily"
+                    type="password"
+                    autocomplete="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    placeholder="tvly-… (opsional)"
+                  />
+                  <button id="btnTavilyEye" aria-label="Lihat Tavily key">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
+                      <path
+                        d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"
+                      />
+                    </svg>
+                  </button>
+                </div>
                 <div class="hint">
-                  Server OpenAI-compatible beda-beda: ada yang menerima gambar di body JSON
-                  <code>generations</code>, ada yang lewat endpoint <code>edits</code> multipart.
-                  Mode Otomatis mencoba keduanya.
+                  Kalau diisi, rapat bisa mencari sumber web (judul + URL + cuplikan) bernomor [S1],
+                  [S2], dst. Tanpa key, rapat tetap jalan dengan sumber manual.
+                </div>
+              </div>
+            </div>
+            <div class="sec">
+              <h3>Default rapat</h3>
+              <div class="grid2">
+                <div>
+                  <div class="lbl">Jumlah agent</div>
+                  <select id="setRapatAgents">
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="lbl">Putaran debat</div>
+                  <select id="setRapatRounds">
+                    <option value="1">1</option>
+                    <option value="2">2</option>
+                    <option value="3">3</option>
+                  </select>
                 </div>
               </div>
             </div>
           </div>
 
-          <div class="sec">
-            <h3>Log debug</h3>
-            <div class="hint" style="margin-top: 0">
-              Catatan aktivitas &amp; error aplikasi (API Key disamarkan). Dipakai buat lapor bug —
-              nggak ngaruh ke tampilan chat.
+          <div class="tpane" data-setpane="umum">
+            <div class="sec">
+              <h3>System Prompt</h3>
+              <textarea
+                id="setSys"
+                rows="4"
+                placeholder="Misal: Kamu asisten yang ramah dan menjawab singkat."
+              ></textarea>
             </div>
-            <div class="btnrow">
-              <button class="btn ghost" id="btnLogCopy">Salin log</button>
-              <button class="btn ghost" id="btnLogClear">Hapus log</button>
-            </div>
-            <pre class="logbox" id="logView">(belum ada log)</pre>
           </div>
 
+          <div class="tpane" data-setpane="provider">
+            <div class="sec">
+              <h3>Model Chat</h3>
+              <div class="addrow">
+                <input
+                  id="newChatModel"
+                  placeholder="nama model, mis. gpt-4o-mini"
+                  autocapitalize="off"
+                  autocorrect="off"
+                  spellcheck="false"
+                />
+                <button id="addChatModel" aria-label="Tambah model chat">+</button>
+              </div>
+              <div class="chips" id="chatModelList"></div>
+            </div>
+
+            <div id="imgSettings">
+              <div class="sec">
+                <h3>Model Gambar</h3>
+                <div class="addrow">
+                  <input
+                    id="newImgModel"
+                    placeholder="nama model, mis. dall-e-3"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    spellcheck="false"
+                  />
+                  <button id="addImgModel" aria-label="Tambah model gambar">+</button>
+                </div>
+                <div class="chips" id="imgModelList"></div>
+                <div class="field" style="margin-top: 14px">
+                  <div class="lbl">Cara kirim gambar referensi (edit gambar)</div>
+                  <select id="setImgMode">
+                    <option value="auto">
+                      Otomatis — coba /images/generations lalu /images/edits
+                    </option>
+                    <option value="gen">Selalu /images/generations + field "image"</option>
+                    <option value="edit">Selalu /images/edits (multipart)</option>
+                  </select>
+                  <div class="hint">
+                    Server OpenAI-compatible beda-beda: ada yang menerima gambar di body JSON
+                    <code>generations</code>, ada yang lewat endpoint <code>edits</code> multipart.
+                    Mode Otomatis mencoba keduanya.
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tpane" data-setpane="log">
+            <div class="sec">
+              <h3>Log debug</h3>
+              <div class="hint" style="margin-top: 0">
+                Catatan aktivitas &amp; error aplikasi (API Key disamarkan). Dipakai buat lapor bug
+                — nggak ngaruh ke tampilan chat.
+              </div>
+              <div class="btnrow">
+                <button class="btn ghost" id="btnLogCopy">Salin log</button>
+                <button class="btn ghost" id="btnLogClear">Hapus log</button>
+              </div>
+              <pre class="logbox" id="logView">(belum ada log)</pre>
+            </div>
+          </div>
+        </div>
+        <div class="ft">
           <button class="btn" id="btnSave">Simpan</button>
         </div>
       </div>
@@ -416,6 +595,7 @@
     <script defer src="assets/js/sessions.js"></script>
     <script defer src="assets/js/composer.js"></script>
     <script defer src="assets/js/image.js"></script>
+    <script defer src="assets/js/rapat.js"></script>
     <script defer src="assets/js/main.js"></script>
   </body>
 </html>

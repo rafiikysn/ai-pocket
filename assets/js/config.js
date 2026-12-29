@@ -6,6 +6,7 @@
 const CFG_KEY = "aipocket.config.v1";
 const CHAT_KEY = "aipocket.chat.v1";
 const LOG_KEY = "aipocket.logs.v1";
+const RAPAT_KEY = "aipocket.rapat.v1";
 
 const DEFAULT_BASE = "https://api.openai.com/v1";
 const DEFAULT_CHAT_MODELS = ["gpt-4o-mini", "Model Biasa", "Model Uncensored"];
@@ -13,6 +14,16 @@ const DEFAULT_IMG_MODELS = ["dall-e-3", "Model Gambar Biasa", "Model Gambar Unce
 const MAX_PROVIDERS = 20;
 
 /* Pengaturan global (bukan per-provider) */
+const RAPAT_DEFAULTS = {
+  agentCount: 3,
+  rounds: 2,
+  tavilyKey: "",
+  webSearch: true,
+  judgeProviderId: "",
+  judgeModel: "",
+  agents: [],
+};
+
 const DEFAULTS = {
   theme: "auto",
   system: "",
@@ -20,6 +31,7 @@ const DEFAULTS = {
   imgEnabled: false,
   imgSize: "1024x1024",
   imgFormat: "",
+  rapatEnabled: true,
 };
 
 function loadJSON(k, fb) {
@@ -137,6 +149,29 @@ let cfg = Object.assign({}, DEFAULTS, loadJSON(CFG_KEY, {}));
     cfg.theme = "auto";
     migrated = true;
   }
+  const hadRapat = "rapat" in cfg && cfg.rapat && typeof cfg.rapat === "object";
+  cfg.rapatEnabled = cfg.rapatEnabled !== false;
+  const r = Object.assign(
+    {},
+    RAPAT_DEFAULTS,
+    cfg.rapat && typeof cfg.rapat === "object" ? cfg.rapat : {}
+  );
+  r.agentCount = Math.min(5, Math.max(2, Number(r.agentCount) || 3));
+  r.rounds = Math.min(3, Math.max(1, Number(r.rounds) || 2));
+  r.webSearch = r.webSearch !== false;
+  r.tavilyKey = typeof r.tavilyKey === "string" ? r.tavilyKey.trim() : "";
+  r.judgeProviderId = typeof r.judgeProviderId === "string" ? r.judgeProviderId : "";
+  r.judgeModel = typeof r.judgeModel === "string" ? r.judgeModel : "";
+  r.agents = (Array.isArray(r.agents) ? r.agents : [])
+    .filter((a) => a && typeof a === "object")
+    .slice(0, 5)
+    .map((a) => ({
+      name: typeof a.name === "string" ? a.name.slice(0, 40) : "",
+      providerId: typeof a.providerId === "string" ? a.providerId : "",
+      model: typeof a.model === "string" ? a.model : "",
+    }));
+  cfg.rapat = r;
+  if (!hadRapat || !("rapatEnabled" in cfg)) migrated = true;
   if (!["auto", "gen", "edit"].includes(cfg.imgEditMode)) cfg.imgEditMode = "auto";
   cfg.imgEnabled = cfg.imgEnabled === true;
   if (typeof cfg.system !== "string") cfg.system = "";
@@ -284,4 +319,46 @@ function pruneEmpty(keepId) {
     return n.id;
   }
   return sessions.some((s) => s.id === keepId) ? keepId : sessions[0].id;
+}
+
+/* ── Riwayat rapat ───────────────────────────────────────── */
+let rapats = [];
+let curRapatId = null;
+
+(function loadRapats() {
+  const saved = loadJSON(RAPAT_KEY, null);
+  if (saved && Array.isArray(saved.list)) {
+    rapats = saved.list
+      .filter((r) => r && typeof r.id === "string" && Array.isArray(r.steps))
+      .slice(0, 20);
+    curRapatId = rapats.some((r) => r.id === saved.currentId) ? saved.currentId : null;
+  }
+})();
+
+function newRapatObj(topic, question) {
+  return {
+    id: "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    createdAt: Date.now(),
+    topic: String(topic || "").slice(0, 120),
+    question: String(question || "").slice(0, 2000),
+    sources: [],
+    steps: [],
+    verdict: null,
+    status: "running",
+  };
+}
+
+function saveRapats() {
+  try {
+    localStorage.setItem(
+      RAPAT_KEY,
+      JSON.stringify({ currentId: curRapatId, list: rapats.slice(0, 20) })
+    );
+  } catch {
+    toast("Penyimpanan browser penuh — riwayat rapat lama dipangkas.");
+    rapats = rapats.slice(0, 5);
+    try {
+      localStorage.setItem(RAPAT_KEY, JSON.stringify({ currentId: curRapatId, list: rapats }));
+    } catch {}
+  }
 }

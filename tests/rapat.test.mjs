@@ -1,0 +1,389 @@
+import test, { after } from "node:test";
+import assert from "node:assert/strict";
+import { bootApp } from "./helpers/app.mjs";
+
+const CFG_LEGACY = {
+  baseUrl: "http://127.0.0.1:8765/v1",
+  apiKey: "sk-lokal-uji",
+  chatModels: ["gpt-4o-mini", "model-b"],
+  imgModels: ["dall-e-3"],
+  curChat: "gpt-4o-mini",
+  curImg: "dall-e-3",
+  imgEnabled: false,
+  system: "",
+};
+
+function jsonRes(obj, status = 200) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => obj,
+    text: async () => JSON.stringify(obj),
+  };
+}
+
+const apps = [];
+function boot(opts = {}) {
+  const a = bootApp({
+    fetch: opts.fetch,
+    beforeParse(w) {
+      w.localStorage.setItem("aipocket.config.v1", JSON.stringify(CFG_LEGACY));
+      w.open = (u) => {
+        (w.__opened = w.__opened || []).push(String(u));
+        return {};
+      };
+      if (opts.beforeParse) opts.beforeParse(w);
+    },
+  });
+  apps.push(a);
+  return a;
+}
+
+async function waitFor(a, expr, ms = 3000) {
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    if (a.w.eval(expr)) return true;
+    await a.sleep(15);
+  }
+  return false;
+}
+
+after(() => apps.forEach((a) => a.w.close()));
+
+test("pengaturan: tab Umum/Provider/Rapat/Log, simpan default rapat, toggle tab Rapat", async () => {
+  const a = boot({ fetch: async () => jsonRes({}, 404) });
+  await a.sleep(25);
+  const { $, d, click, setVal, setChecked, w } = a;
+  assert.equal(w.eval("cfg.rapat.agentCount"), 3);
+  assert.equal(w.eval("cfg.rapat.tavilyKey"), "");
+
+  click("#btnSettings");
+  assert.equal($("#sheet").classList.contains("on"), true);
+  assert.ok($("#setTabs"));
+  assert.ok(d.querySelector('.tpane.on[data-setpane="umum"]'));
+  assert.equal(d.querySelectorAll('.tpane.on[data-setpane="provider"]').length, 0);
+  assert.equal(d.querySelectorAll('.tpane.on[data-setpane="rapat"]').length, 0);
+  assert.equal(d.querySelectorAll('.tpane.on[data-setpane="umum"]').length, 2);
+  // tombol Simpan ada di footer, bukan di dalam area scroll
+  assert.ok(d.querySelector(".sheet .ft #btnSave"));
+
+  click('#setTabs button[data-settab="provider"]');
+  assert.ok(d.querySelector('.tpane.on[data-setpane="provider"]'));
+  assert.equal($('#setTabs button[data-settab="provider"]').classList.contains("on"), true);
+
+  click('#setTabs button[data-settab="rapat"]');
+  assert.ok(d.querySelector('.tpane.on[data-setpane="rapat"]'));
+  assert.equal($("#setTavily").type, "password");
+  setVal("#setTavily", "tvly-lokal-uji");
+  setVal("#setRapatAgents", "4");
+  setVal("#setRapatRounds", "3");
+  click("#btnSave");
+  await a.sleep(20);
+
+  assert.equal($("#sheet").classList.contains("on"), false);
+  assert.equal(w.eval("cfg.rapat.tavilyKey"), "tvly-lokal-uji");
+  assert.equal(w.eval("cfg.rapat.agentCount"), 4);
+  assert.equal(w.eval("cfg.rapat.rounds"), 3);
+  const stored = JSON.parse(w.localStorage.getItem("aipocket.config.v1"));
+  assert.equal(stored.rapat.tavilyKey, "tvly-lokal-uji");
+  assert.equal(stored.rapat.agentCount, 4);
+  // rapat setup ikut memakai default baru
+  assert.equal($("#rapatAgents").value, "4");
+  assert.equal($("#rapatRounds").value, "3");
+  assert.equal(d.querySelectorAll("#rapatAgentBox .agentrow").length, 4);
+
+  // buka lagi selalu mulai dari tab Umum
+  click("#btnSettings");
+  assert.ok(d.querySelector('.tpane.on[data-setpane="umum"]'));
+
+  // toggle tab Rapat off → navigasi tersembunyi & pindah kembali ke chat
+  setChecked("#setRapatEnabled", false);
+  assert.equal(w.eval("cfg.rapatEnabled"), false);
+  assert.ok(d.body.classList.contains("norapat"));
+  click("#btnSave");
+  await a.sleep(10);
+  click('nav button[data-tab="rapat"]');
+  assert.equal($("#viewChat").classList.contains("on"), true);
+  assert.equal($("#viewRapat").classList.contains("on"), false);
+});
+
+test("rapat: cari sumber web → debat non-streaming → sitasi dicek → juri → riwayat", async () => {
+  const reqs = [];
+  const fetchMock = async (url, init) => {
+    const u = String(url);
+    const body = init && init.body ? JSON.parse(init.body) : {};
+    reqs.push({
+      url: u,
+      auth: (init && init.headers && init.headers.Authorization) || "",
+      body,
+      signal: init && init.signal,
+    });
+    if (u === "https://api.tavily.com/search") {
+      return jsonRes({
+        results: [
+          {
+            title: "Telur & Bentuk",
+            url: "https://contoh.id/telur",
+            content: "Telur ayam berbentuk oval menurut catatan ini.",
+          },
+          { title: "Sumber Dua", url: "https://contoh.id/dua", content: "Data kedua." },
+        ],
+      });
+    }
+    const sys = (body.messages && body.messages[0] && body.messages[0].content) || "";
+    if (!/JURI/.test(sys)) {
+      return jsonRes({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: "Menurut [S1] telur oval [S9].\nSumber dipakai: [S1]",
+            },
+          },
+        ],
+      });
+    }
+    return jsonRes({
+      choices: [
+        {
+          message: {
+            role: "assistant",
+            content:
+              "## Keputusan\nTelur ayam oval [S1].\n\n## Sumber yang dipakai\n- [S1] Telur & Bentuk",
+          },
+        },
+      ],
+    });
+  };
+
+  const a = boot({ fetch: fetchMock });
+  await a.sleep(25);
+  const { $, d, click, setVal, w } = a;
+
+  // Isi Tavily key lewat Pengaturan → Rapat
+  click("#btnSettings");
+  click('#setTabs button[data-settab="rapat"]');
+  setVal("#setTavily", "tvly-lokal-uji");
+  click("#btnSave");
+  await a.sleep(15);
+
+  click('nav button[data-tab="rapat"]');
+  assert.equal($("#viewRapat").classList.contains("on"), true);
+  assert.equal($("#topTitle").textContent, "Rapat");
+
+  setVal("#rapatTopic", "Bentuk telur");
+  setVal("#rapatQuestion", "Apakah telur ayam selalu oval?");
+  setVal("#rapatManual", "Catatan pribadi | | telur oval dari pengamatan");
+  setVal("#rapatAgents", "2");
+  setVal("#rapatRounds", "1");
+  assert.equal($("#rapatWebSearch").checked, true);
+  assert.equal(d.querySelectorAll("#rapatAgentBox .agentrow").length, 2);
+  assert.ok($("#rapatJudge").options.length >= 1);
+
+  click("#btnRapatStart");
+  assert.equal(await waitFor(a, "rapatRunning === false"), true, "rapat harus selesai");
+  await a.sleep(20);
+
+  // Tavily sekali, key tidak bocor ke URL
+  const tav = reqs.filter((r) => r.url === "https://api.tavily.com/search");
+  assert.equal(tav.length, 1);
+  assert.equal(tav[0].auth, "Bearer tvly-lokal-uji");
+  assert.equal(tav[0].body.max_results, 5);
+  assert.equal(tav[0].body.search_depth, "basic");
+  assert.match(tav[0].body.query, /Bentuk telur/);
+  assert.match(tav[0].body.query, /telur ayam selalu oval/);
+
+  // 2 agent + 1 juri, semuanya non-streaming
+  const chats = reqs.filter((r) => /\/chat\/completions$/.test(r.url));
+  assert.equal(chats.length, 3);
+  chats.forEach((r) => {
+    assert.equal(r.body.stream, false);
+    assert.equal(r.auth, "Bearer sk-lokal-uji");
+    assert.equal(r.body.model, "gpt-4o-mini");
+  });
+  const agents = chats.filter((r) => !/JURI/.test(r.body.messages[0].content));
+  const judge = chats.find((r) => /JURI/.test(r.body.messages[0].content));
+  assert.equal(agents.length, 2);
+  agents.forEach((r) => {
+    assert.match(r.body.messages[0].content, /ATURAN SUMBER/);
+    assert.match(r.body.messages[0].content, /DILARANG mengarang/);
+    const u = r.body.messages[1].content;
+    assert.match(u, /\[S1\] Telur & Bentuk — https:\/\/contoh\.id\/telur/);
+    assert.match(u, /Cuplikan: Telur ayam berbentuk oval/);
+    assert.match(u, /\[S3\] Catatan pribadi/);
+    assert.match(u, /sumber manual/);
+    assert.match(u, /ATURAN SITASI/);
+  });
+  assert.match(judge.body.messages[1].content, /TRANSKRIP DEBAT/);
+  assert.match(judge.body.messages[1].content, /Agent A \(putaran 1\)/);
+  assert.match(judge.body.messages[1].content, /\[S1\] Telur & Bentuk/);
+
+  // UI: 2 kartu agent + 1 kartu keputusan akhir
+  assert.equal($("#rapatSetup").style.display, "none");
+  assert.equal($("#rapatRun").style.display, "");
+  const cards = d.querySelectorAll("#rapatSteps .stepcard");
+  assert.equal(cards.length, 2);
+  assert.equal(cards[0].querySelector(".agentname").textContent, "Agent A");
+  assert.equal(cards[1].querySelector(".agentname").textContent, "Agent B");
+  assert.equal(d.querySelectorAll("#rapatOut .stepcard.verdict").length, 1);
+  assert.match(d.querySelector("#rapatOut").textContent, /Telur ayam oval/);
+  assert.equal($("#rapatRunStatus").textContent.includes("Selesai"), true);
+  assert.equal(d.querySelectorAll("#rapatSteps .stepcard.pending").length, 0);
+
+  // sitasi: yang dikenal jadi tombol, yang tidak dikenal ditandai
+  assert.equal(d.querySelectorAll("#rapatOut .cite.bad").length, 0);
+  assert.ok(d.querySelector("#rapatOut .cite:not(.bad)"));
+  assert.equal(d.querySelectorAll("#rapatSteps .stepcard .cite.bad").length, 2);
+  const good = d.querySelector("#rapatSteps .stepcard .cite:not(.bad)");
+  assert.ok(good);
+  assert.equal(good.textContent, "[S1]");
+  assert.equal(d.querySelector("#rapatSteps .stepcard .cite.bad").textContent, "[S9]");
+  assert.ok(d.querySelector("#rapatSources .srcbox").open);
+  good.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+  assert.deepEqual(w.__opened, ["https://contoh.id/telur"]);
+
+  // panel sumber: 2 web + 1 manual, ada cuplikan, URL, dan yang dikutip ditandai
+  assert.match(d.querySelector("#rapatSources summary").textContent, /Sumber \(3\)/);
+  const items = d.querySelectorAll("#rapatSources .srcitem");
+  assert.equal(items.length, 3);
+  assert.equal(items[0].querySelector(".srctitle").textContent, "Telur & Bentuk");
+  assert.equal(items[0].querySelector(".srcurl").getAttribute("href"), "https://contoh.id/telur");
+  assert.match(items[0].querySelector(".srcsnip").textContent, /berbentuk oval/);
+  assert.equal(items[2].querySelector(".srckind").textContent, "manual");
+  assert.equal(items[2].querySelector(".srckind").getAttribute("class"), "srckind");
+  assert.match(items[2].textContent, /Sumber manual tanpa URL/);
+  assert.equal(d.querySelectorAll("#rapatSources .srcitem.used").length, 1);
+  assert.match(d.querySelector("#rapatSources summary").textContent, /dikutip: 1/);
+
+  // tersimpan di localStorage & tidak membocorkan key
+  const raw = w.localStorage.getItem("aipocket.rapat.v1");
+  const stored = JSON.parse(raw);
+  assert.ok(!raw.includes("sk-lokal-uji"));
+  assert.ok(!raw.includes("tvly-lokal-uji"));
+  assert.equal(stored.list.length, 1);
+  assert.equal(stored.list[0].status, "done");
+  assert.equal(stored.list[0].steps.length, 2);
+  assert.equal(stored.list[0].sources.length, 3);
+  assert.match(stored.list[0].verdict, /Keputusan/);
+  assert.equal(w.eval("rapats.length"), 1);
+
+  const logText = $("#logView").textContent;
+  assert.ok(!logText.includes("sk-lokal-uji"));
+  assert.ok(!logText.includes("tvly-lokal-uji"));
+
+  // riwayat bisa dibuka lagi & mode baru mengosongkan tampilan
+  assert.equal(d.querySelectorAll("#rapatView option").length, 2);
+  const rid = stored.list[0].id;
+  click("#btnRapatClose");
+  assert.equal($("#rapatSetup").style.display, "");
+  setVal("#rapatView", rid);
+  assert.equal($("#rapatRun").style.display, "");
+  assert.equal(d.querySelectorAll("#rapatSteps .stepcard").length, 2);
+  assert.equal(d.querySelectorAll("#rapatOut .stepcard.verdict").length, 1);
+  assert.equal($("#btnRapatStop").style.display, "none");
+});
+
+test("rapat: sumber manual saja, tanpa Tavily, tombol Stop menghentikan dan membersihkan kartu pending", async () => {
+  const reqs = [];
+  let hang = true;
+  const fetchMock = (url, init) => {
+    const body = init && init.body ? JSON.parse(init.body) : {};
+    reqs.push({ url: String(url), body });
+    return new Promise((resolve, reject) => {
+      if (init && init.signal) {
+        init.signal.addEventListener("abort", () => {
+          const e = new Error("Diabort");
+          e.name = "AbortError";
+          reject(e);
+        });
+      }
+      if (!hang) {
+        resolve(jsonRes({ choices: [{ message: { role: "assistant", content: "Selesai." } }] }));
+      }
+    });
+  };
+  const a = boot({ fetch: fetchMock });
+  await a.sleep(25);
+  const { $, d, click, setVal, setChecked, w } = a;
+
+  click('nav button[data-tab="rapat"]');
+  setVal("#rapatTopic", "Kebijakan");
+  setVal("#rapatQuestion", "Apakah kebijakan X efektif?");
+  setVal("#rapatManual", "WHO | https://who.int/laporan | angka 120");
+  setVal("#rapatAgents", "2");
+  setVal("#rapatRounds", "1");
+  setChecked("#rapatWebSearch", false);
+
+  click("#btnRapatStart");
+  assert.equal(
+    await waitFor(a, 'document.querySelectorAll("#rapatSteps .stepcard.pending").length === 1'),
+    true
+  );
+  assert.equal($("#btnRapatStop").style.display, "");
+  const agentCall = reqs.find((r) => /chat\/completions$/.test(r.url));
+  assert.ok(agentCall);
+  assert.match(agentCall.body.messages[1].content, /\[S1\] WHO — https:\/\/who\.int\/laporan/);
+  assert.match(agentCall.body.messages[1].content, /Cuplikan: angka 120/);
+  assert.equal(
+    reqs.some((r) => /tavily\.com/.test(r.url)),
+    false
+  );
+
+  click("#btnRapatStop");
+  assert.equal(await waitFor(a, "rapatRunning === false"), true);
+  await a.sleep(20);
+  assert.equal($("#rapatRunStatus").textContent, "Dihentikan.");
+  assert.equal(d.querySelectorAll("#rapatSteps .stepcard.pending").length, 0);
+  assert.equal(d.querySelectorAll("#rapatSteps .stepcard").length, 0);
+  assert.equal(w.eval("rapats[0].status"), "stopped");
+  // tidak lanjut ke agent kedua atau juri
+  await a.sleep(60);
+  assert.equal(reqs.filter((r) => /chat\/completions$/.test(r.url)).length, 1);
+  hang = false;
+});
+
+test("rapat: satu agent gagal tetap lanjut, error ditampilkan, juri tetap menyimpulkan", async () => {
+  let agentCall = 0;
+  const fetchMock = async (url, init) => {
+    const u = String(url);
+    const body = JSON.parse(init.body);
+    if (u.includes("tavily")) return jsonRes({ results: [] });
+    if (/JURI/.test(body.messages[0].content)) {
+      return jsonRes({
+        choices: [{ message: { role: "assistant", content: "## Keputusan\nJalan [S1]." } }],
+      });
+    }
+    agentCall++;
+    if (agentCall === 1) {
+      return {
+        ok: false,
+        status: 500,
+        json: async () => ({}),
+        text: async () => "boom",
+      };
+    }
+    return jsonRes({
+      choices: [{ message: { role: "assistant", content: "Tetap jalan [S1]." } }],
+    });
+  };
+  const a = boot({ fetch: fetchMock });
+  await a.sleep(25);
+  const { $, d, click, setVal, w } = a;
+  click('nav button[data-tab="rapat"]');
+  setVal("#rapatTopic", "Uji error");
+  setVal("#rapatQuestion", "Apa yang terjadi kalau satu agent gagal?");
+  setVal("#rapatManual", "Data uji | https://contoh.id/data | isi");
+  setVal("#rapatAgents", "2");
+  setVal("#rapatRounds", "1");
+  click("#btnRapatStart");
+  assert.equal(await waitFor(a, "rapatRunning === false"), true);
+  await a.sleep(20);
+
+  assert.equal(w.eval("rapats[0].steps.length"), 2);
+  assert.match(w.eval("rapats[0].steps[0].error"), /500|Server|boom/i);
+  assert.equal(d.querySelectorAll("#rapatSteps .stepcard.err").length, 1);
+  assert.equal(d.querySelectorAll("#rapatOut .stepcard.verdict").length, 1);
+  assert.match($("#rapatRunStatus").textContent, /Selesai/);
+  assert.match($("#rapatRunStatus").textContent, /1 gagal/);
+  assert.equal(w.eval("rapats[0].status"), "done");
+});
