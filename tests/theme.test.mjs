@@ -35,7 +35,7 @@ test("tema default: cfg.theme auto mengikuti tema sistem (gelap)", async () => {
     assert.equal(app.w.document.documentElement.dataset.theme, "dark");
     assert.equal(
       app.w.document.querySelector('meta[name="theme-color"]').getAttribute("content"),
-      "#0f1115"
+      "#121718"
     );
     app.click("#btnSettings");
     assert.equal(
@@ -58,7 +58,7 @@ test("klik Terang / Gelap / Auto: atribut <html>, meta, segmen aktif, dan localS
     click('#themeSeg button[data-theme-choice="light"]');
     assert.equal(w.eval("cfg.theme"), "light");
     assert.equal(d.documentElement.dataset.theme, "light");
-    assert.equal(d.querySelector('meta[name="theme-color"]').getAttribute("content"), "#f4f6fb");
+    assert.equal(d.querySelector('meta[name="theme-color"]').getAttribute("content"), "#f6f9f9");
     assert.equal($('#themeSeg button[data-theme-choice="light"]').classList.contains("on"), true);
     assert.equal($('#themeSeg button[data-theme-choice="auto"]').classList.contains("on"), false);
     assert.equal(

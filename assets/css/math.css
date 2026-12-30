@@ -90,7 +90,7 @@
 }
 .bubble .math .boxed {
   border: 1px solid currentColor;
-  border-radius: 3px;
+  border-radius: 4px;
   padding: 1px 4px;
 }
 .bubble .math .acc {
@@ -104,11 +104,10 @@
   display: block;
   overflow-x: auto;
   text-align: center;
-  margin: 10px 0;
-  padding: 8px 6px;
+  margin: 12px 0;
+  padding: 12px 8px;
   background: var(--code-bg);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: 14px;
   font-size: 16px;
   white-space: normal;
 }
@@ -116,11 +115,10 @@
   white-space: nowrap;
 }
 .bubble details.think {
-  margin: 6px 0 8px;
-  border: 1px solid var(--line);
-  border-radius: 10px;
+  margin: 8px 0 10px;
+  border-radius: 12px;
   background: var(--think-bg);
-  padding: 4px 10px;
+  padding: 6px 12px;
 }
 .bubble details.think > summary {
   font-size: 12px;
@@ -135,43 +133,4 @@
 .bubble details.think .mdp {
   font-size: 13px;
   color: var(--think-txt);
-}
-.copybtn {
-  margin-top: 8px;
-  display: block;
-  font-size: 12px;
-  color: var(--mut);
-  background: var(--bg2);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 5px 10px;
-}
-.copybtn:active {
-  color: var(--txt);
-  border-color: var(--acc);
-}
-.dots span {
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-right: 3px;
-  border-radius: 50%;
-  background: var(--mut);
-  animation: bl 1.2s infinite;
-}
-.dots span:nth-child(2) {
-  animation-delay: 0.2s;
-}
-.dots span:nth-child(3) {
-  animation-delay: 0.4s;
-}
-@keyframes bl {
-  0%,
-  80%,
-  100% {
-    opacity: 0.25;
-  }
-  40% {
-    opacity: 1;
-  }
 }

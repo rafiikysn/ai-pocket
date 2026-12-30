@@ -7,7 +7,7 @@
    ════════════════════════════════════════════════════════════ */
 const THEME_VALUES = ["auto", "dark", "light"];
 const THEME_LABEL = { auto: "Auto", dark: "Gelap", light: "Terang" };
-const THEME_META = { dark: "#0f1115", light: "#f4f6fb" };
+const THEME_META = { dark: "#121718", light: "#f6f9f9" };
 
 function systemTheme() {
   try {

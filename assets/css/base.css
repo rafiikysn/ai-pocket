@@ -1,105 +1,197 @@
 :root {
   color-scheme: dark;
-  --bg: #0f1115;
-  --bg2: #161a21;
-  --card: #1c2129;
-  --line: #2a3140;
-  --txt: #e8ecf3;
-  --mut: #8b95a7;
-  --acc: #4f8cff;
-  --acc2: #2f6fe0;
-  --ok: #35c07f;
-  --err: #ff5d5d;
-  --user: #2b4a86;
-  --user-txt: #ffffff;
-  --ai: #1b2029;
-  --head: #ffffff;
-  --muted: #cfd6e2;
-  --on-acc: #ffffff;
-  --btn-acc: #2f6fe0;
-  --btn-acc2: #2458b8;
-  --code-bg: #0b0e13;
-  --code-hd: #10141b;
-  --link: #8ab4ff;
-  --quote-bg: rgba(79, 140, 255, 0.08);
-  --quote-txt: #c7d0de;
-  --th-bg: #232a36;
-  --th-txt: #ffffff;
-  --think-bg: #12161d;
-  --think-txt: #b7c0cf;
-  --img-bg: #000000;
-  --img-border: rgba(255, 255, 255, 0.12);
-  --spinner-track: rgba(255, 255, 255, 0.35);
-  --spinner-head: #ffffff;
-  --mask: rgba(0, 0, 0, 0.6);
-  --mask2: rgba(0, 0, 0, 0.55);
-  --shadow: rgba(0, 0, 0, 0.45);
-  --panel-shadow: rgba(0, 0, 0, 0.4);
-  --att-x-bg: rgba(0, 0, 0, 0.72);
-  --switch-knob: #ffffff;
-  --toast-err-bg: #3a1d21;
-  --toast-err-txt: #ffc9c9;
-  --toast-ok-bg: #16322a;
-  --toast-ok-txt: #c6f3de;
-  --av0: #4f8cff;
-  --av1: #a78bfa;
-  --av2: #2dd4bf;
-  --av3: #d97706;
-  --av4: #f472b6;
-  --avj: #7c3aed;
+
+  /* Palet inti */
+  --bg: #121718;
+  --surface: #1b2224;
+  --surface-2: #20282a;
+  --surface-active: #2e3a3d;
+  --txt: #e9eeee;
+  --mut: #9fadaf;
+  --acc: #7cc7cc;
+  --on-acc: #121718;
+  --danger: #f2a0a8;
+  --user: #223335;
+  --user-txt: #e9eeee;
+
+  /* Turunan semantik untuk lapisan & kontrol */
+  --bg2: var(--surface);
+  --card: var(--surface);
+  --card-hover: #232b2e;
+  --card-press: #2a3538;
+  --line: #2b3638;
+  --line-strong: #3a474a;
+  --head: #f2f6f6;
+  --muted: #c2cccc;
+  --acc-hover: #8ed5da;
+  --acc-press: #6bb4b9;
+  --acc-soft: #1d3032;
+  --acc-soft-txt: #b9e2e5;
+  --ok: #8fd3ae;
+  --ok-bg: #1b3028;
+  --ok-txt: #b7ecd1;
+  --err: var(--danger);
+  --err-bg: #3a2326;
+  --err-txt: #f7bec4;
+  --warn: #e3bd8f;
+  --btn-acc: var(--acc);
+  --btn-acc2: var(--acc-press);
+  --btn-ghost: #232b2e;
+
+  /* Bubble & konten markdown */
+  --ai: transparent;
+  --ai-bubble: var(--surface);
+  --code-bg: #151b1c;
+  --code-hd: #1b2224;
+  --link: var(--acc);
+  --quote-bg: #1c292b;
+  --quote-txt: #cad4d4;
+  --th-bg: #2e3a3d;
+  --th-txt: #e9eeee;
+  --think-bg: #192022;
+  --think-txt: #b4c0c0;
+
+  /* Media & status */
+  --img-bg: #0e1314;
+  --img-border: rgba(124, 199, 204, 0.18);
+  --spinner-track: rgba(233, 238, 238, 0.2);
+  --spinner-head: var(--acc);
+  --mask: rgba(4, 8, 8, 0.64);
+  --mask2: rgba(4, 8, 8, 0.56);
+  --shadow: rgba(0, 0, 0, 0.42);
+  --panel-shadow: rgba(0, 0, 0, 0.5);
+  --att-x-bg: rgba(7, 11, 11, 0.8);
+  --switch-track: #2e3a3d;
+  --switch-knob: #9fadaf;
+  --switch-knob-on: #121718;
+  --skel-base: #20282a;
+  --skel-shine: #2e3a3d;
+  --focus-ring: rgba(124, 199, 204, 0.42);
+  --toast-err-bg: var(--err-bg);
+  --toast-err-txt: var(--err-txt);
+  --toast-ok-bg: var(--ok-bg);
+  --toast-ok-txt: var(--ok-txt);
+  --active-bg: var(--surface-active);
+  --seg-active: var(--surface-active);
+  --seg-active-txt: var(--txt);
+  --seg-thumb: #2e3a3d;
+
+  /* Aksen tambahan (avatar agent & penanda) */
+  --av-txt: #0e1414;
+  --av0: #7cc7cc;
+  --av1: #d8b18c;
+  --av2: #8fc7b0;
+  --av3: #b9a7d6;
+  --av4: #d7a3b4;
+  --avj: #e0c08f;
+
+  /* Gerak */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-press: 100ms;
+  --dur-tab: 150ms;
+  --dur-drawer: 250ms;
+  --dur-overlay-in: 250ms;
+  --dur-overlay-out: 200ms;
+  --dur-msg: 200ms;
+  --dur-greet: 300ms;
+  --dur-seg: 180ms;
   --sa-b: env(safe-area-inset-bottom, 0px);
 }
 /* Tema terang: aktif kalau <html data-theme="light"> (diatur theme.js dari cfg.theme). */
 :root[data-theme="light"] {
   color-scheme: light;
-  --bg: #f4f6fb;
-  --bg2: #ffffff;
-  --card: #ffffff;
-  --line: #d5ddea;
-  --txt: #151a24;
-  --mut: #5a6579;
-  --acc: #2563eb;
-  --acc2: #1d4ed8;
-  --ok: #0e8a56;
-  --err: #d92d2d;
-  --user: #2563eb;
-  --user-txt: #ffffff;
-  --ai: #ffffff;
-  --head: #0d1420;
-  --muted: #3f4a5c;
+
+  --bg: #f6f9f9;
+  --surface: #eaf0f0;
+  --surface-2: #eef4f4;
+  --surface-active: #d8e4e5;
+  --txt: #182022;
+  --mut: #536265;
+  --acc: #166a73;
   --on-acc: #ffffff;
-  --btn-acc: #2563eb;
-  --btn-acc2: #1d4ed8;
-  --code-bg: #eef2f8;
-  --code-hd: #e4eaf4;
-  --link: #1d4ed8;
-  --quote-bg: rgba(37, 99, 235, 0.07);
-  --quote-txt: #2f3a4d;
-  --th-bg: #e4eaf4;
-  --th-txt: #0d1420;
-  --think-bg: #eef2f8;
-  --think-txt: #3f4a5c;
-  --img-bg: #e7ecf4;
-  --img-border: rgba(13, 20, 32, 0.14);
-  --spinner-track: rgba(13, 20, 32, 0.2);
-  --spinner-head: #0d1420;
-  --mask: rgba(13, 20, 32, 0.42);
-  --mask2: rgba(13, 20, 32, 0.35);
-  --shadow: rgba(13, 20, 32, 0.18);
-  --panel-shadow: rgba(13, 20, 32, 0.2);
-  --att-x-bg: rgba(13, 20, 32, 0.75);
+  --danger: #b3303f;
+  --user: #dcebec;
+  --user-txt: #182022;
+
+  --bg2: var(--surface);
+  --card: var(--surface);
+  --card-hover: #e2ebeb;
+  --card-press: #d8e4e5;
+  --line: #d3dfe0;
+  --line-strong: #c0d0d1;
+  --head: #101819;
+  --muted: #3d4b4e;
+  --acc-hover: #125b63;
+  --acc-press: #0f5158;
+  --acc-soft: #d9ebeb;
+  --acc-soft-txt: #11565d;
+  --ok: #1f7b57;
+  --ok-bg: #dff1e8;
+  --ok-txt: #145a3d;
+  --err: var(--danger);
+  --err-bg: #f9e4e7;
+  --err-txt: #8f1f2c;
+  --warn: #7a5325;
+  --btn-acc: var(--acc);
+  --btn-acc2: var(--acc-press);
+  --btn-ghost: #e1eaea;
+
+  --ai: transparent;
+  --ai-bubble: var(--surface);
+  --code-bg: #e1eaea;
+  --code-hd: #d8e4e5;
+  --link: var(--acc);
+  --quote-bg: #dcebec;
+  --quote-txt: #2d3c3e;
+  --th-bg: #d8e4e5;
+  --th-txt: #182022;
+  --think-bg: #e3ebeb;
+  --think-txt: #3b4a4d;
+
+  --img-bg: #dde7e7;
+  --img-border: rgba(22, 106, 115, 0.22);
+  --spinner-track: rgba(24, 32, 34, 0.18);
+  --spinner-head: var(--acc);
+  --mask: rgba(24, 32, 34, 0.42);
+  --mask2: rgba(24, 32, 34, 0.36);
+  --shadow: rgba(24, 32, 34, 0.16);
+  --panel-shadow: rgba(24, 32, 34, 0.2);
+  --att-x-bg: rgba(24, 32, 34, 0.76);
+  --switch-track: #cfdddd;
   --switch-knob: #ffffff;
-  --toast-err-bg: #fdecec;
-  --toast-err-txt: #8f1d1d;
-  --toast-ok-bg: #e6f7ee;
-  --toast-ok-txt: #0a5a38;
-  --av0: #2563eb;
-  --av1: #7c3aed;
-  --av2: #0f766e;
-  --av3: #b45309;
-  --av4: #be185d;
-  --avj: #6d28d9;
+  --switch-knob-on: #ffffff;
+  --skel-base: #e1eaea;
+  --skel-shine: #f1f6f6;
+  --focus-ring: rgba(22, 106, 115, 0.36);
+  --toast-err-bg: var(--err-bg);
+  --toast-err-txt: var(--err-txt);
+  --toast-ok-bg: var(--ok-bg);
+  --toast-ok-txt: var(--ok-txt);
+  --active-bg: var(--surface-active);
+  --seg-active: var(--surface-active);
+  --seg-active-txt: var(--txt);
+  --seg-thumb: #d8e4e5;
+
+  --av-txt: #ffffff;
+  --av0: #166a73;
+  --av1: #815c3c;
+  --av2: #2e6b55;
+  --av3: #60518b;
+  --av4: #8b4a61;
+  --avj: #7b5d26;
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-press: 100ms;
+  --dur-tab: 150ms;
+  --dur-drawer: 250ms;
+  --dur-overlay-in: 250ms;
+  --dur-overlay-out: 200ms;
+  --dur-msg: 200ms;
+  --dur-greet: 300ms;
+  --dur-seg: 180ms;
+  --sa-b: env(safe-area-inset-bottom, 0px);
 }
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -113,14 +205,18 @@ body {
   background: var(--bg);
   color: var(--txt);
   font:
-    15px/1.5 -apple-system,
-    BlinkMacSystemFont,
+    15px/1.5 "Inter",
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
     "Segoe UI",
     Roboto,
     sans-serif;
   display: flex;
-  flex-direction: column;
+  justify-content: center;
   overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 button {
   font: inherit;
@@ -128,44 +224,128 @@ button {
   cursor: pointer;
   border: 0;
   background: none;
+  touch-action: manipulation;
+}
+button,
+[role="button"] {
+  transition:
+    transform var(--dur-press) var(--ease),
+    background-color 160ms var(--ease),
+    color 160ms var(--ease),
+    opacity 160ms var(--ease);
+}
+button:active:not(:disabled),
+[role="button"]:active {
+  transform: scale(0.97);
+}
+button:disabled {
+  cursor: not-allowed;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible,
+a:focus-visible {
+  outline: 2px solid var(--acc);
+  outline-offset: 2px;
 }
 input,
 select,
 textarea {
   font: inherit;
   color: var(--txt);
-  background: var(--bg2);
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 10px 12px;
+  background: var(--card);
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 14px;
   width: 100%;
   outline: none;
+  transition: background-color 160ms var(--ease);
 }
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--acc);
+  background: var(--card-hover);
+  box-shadow: 0 0 0 2px var(--focus-ring);
 }
 textarea {
   resize: none;
 }
 select {
   appearance: none;
+  -webkit-appearance: none;
   background-image:
     linear-gradient(45deg, transparent 50%, var(--mut) 50%),
     linear-gradient(135deg, var(--mut) 50%, transparent 50%);
   background-position:
-    calc(100% - 16px) 50%,
-    calc(100% - 11px) 50%;
+    calc(100% - 17px) 50%,
+    calc(100% - 12px) 50%;
   background-size:
     5px 5px,
     5px 5px;
   background-repeat: no-repeat;
-  padding-right: 34px;
+  padding-right: 36px;
 }
-
 input::placeholder,
 textarea::placeholder {
   color: var(--mut);
   opacity: 1;
+}
+input[type="checkbox"] {
+  padding: 0;
+}
+::selection {
+  background: var(--acc);
+  color: var(--on-acc);
+}
+.sr-only {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+[hidden] {
+  display: none !important;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--surface-active) transparent;
+}
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+*::-webkit-scrollbar-thumb {
+  background: var(--surface-active);
+  border-radius: 8px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  button:active:not(:disabled),
+  [role="button"]:active {
+    transform: none !important;
+  }
+  .dots span,
+  .greet,
+  .row,
+  .img-skel,
+  #imgOut img {
+    animation: none !important;
+  }
 }
