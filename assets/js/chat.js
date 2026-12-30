@@ -11,7 +11,7 @@ const btnSend = $("#btnSend");
    saat request masih jalan — tiap sesi punya statusnya sendiri. */
 const busy = new Set();
 function updateSendState() {
-  btnSend.disabled = busy.has(curId);
+  btnSend.disabled = busy.has(curId) || (!chatInput.value.trim() && !pending.length);
 }
 
 /* ════════════════════════════════════════════════════════════
@@ -259,25 +259,108 @@ function addMessageEl(role, content, opts) {
   }
 
   row.appendChild(bubble);
+  if (role === "assistant" && !opts.loading) {
+    const acts = el("div", "msg-actions");
+    const cp = el("button", "copybtn");
+    cp.type = "button";
+    cp.innerHTML = "<span>Salin</span>";
+    cp.addEventListener("click", async () => {
+      const raw = content;
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(raw);
+        } else {
+          const ta = el("textarea");
+          ta.value = raw;
+          ta.style.position = "fixed";
+          ta.style.opacity = "0";
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          ta.remove();
+        }
+        cp.querySelector("span").textContent = "Tersalin";
+        setTimeout(() => {
+          cp.querySelector("span").textContent = "Salin";
+        }, 1500);
+      } catch {
+        toast("Gagal menyalin ke clipboard.");
+      }
+    });
+    acts.appendChild(cp);
+    if (opts.canRetry) {
+      const rt = el("button", "retrybtn");
+      rt.type = "button";
+      rt.innerHTML = "<span>Ulangi</span>";
+      rt.addEventListener("click", () => {
+        if (typeof retryLastAssistant === "function") retryLastAssistant();
+      });
+      acts.appendChild(rt);
+    }
+    row.appendChild(acts);
+  }
   msgsBox.appendChild(row);
   msgsBox.scrollTop = msgsBox.scrollHeight;
   return row;
 }
 
-function renderChat() {
+let chatGreetFor = null;
+const CHAT_SUGGESTIONS = [
+  { label: "Jelasin konsep susah", prompt: "Tolong jelaskan dengan bahasa sederhana: " },
+  { label: "Bantu cari bug di kode", prompt: "Bantu cari bug di kode ini: " },
+  { label: "Debatin ide di Rapat", prompt: "Aku mau debatin ide ini di Rapat: " },
+];
+
+function renderChatEmpty() {
+  if (chatGreetFor !== curId) {
+    chatGreetFor = curId;
+    pickGreeting("chat");
+  }
+  const wrap = el("div", "empty-chat");
+
+  const greet = el("h1", "greet");
+  greet.id = "greetChat";
+  renderGreetingInto(greet, currentGreeting("chat"));
+
+  const hint = el("div", "chat-hint sr-only");
+  const demo = isDemoProvider(activeProvider());
+  hint.innerHTML = demo
+    ? "<b>Mode Uji Coba</b> aktif — langsung ketik pesan untuk mencoba. Untuk hasil terbaik, tambahkan API key sendiri lewat Pengaturan."
+    : "Ketik pesan di bawah untuk mulai. Percakapan tersimpan di browser HP ini.";
+
+  const chips = el("div", "quick-chips");
+  CHAT_SUGGESTIONS.forEach((s) => {
+    const b = el("button", "quick-chip");
+    b.type = "button";
+    b.innerHTML = "<span>" + esc(s.label) + "</span>";
+    b.addEventListener("click", () => {
+      chatInput.value = s.prompt;
+      autoGrow();
+      updateSendState();
+      chatInput.focus();
+    });
+    chips.appendChild(b);
+  });
+
+  wrap.appendChild(greet);
+  wrap.appendChild(hint);
+  wrap.appendChild(chips);
+  msgsBox.appendChild(wrap);
+}
+
+function renderChat(opts) {
+  opts = opts || {};
   msgsBox.innerHTML = "";
+  if (opts.forceGreeting) chatGreetFor = null;
   if (!chat.length) {
-    const row = el("div", "row a");
-    const b = el("div", "bubble");
-    b.innerHTML = renderMD(
-      isDemoProvider(activeProvider())
-        ? "Halo! **Mode Uji Coba** aktif — langsung ketik pesan untuk mencoba. Untuk hasil lebih baik, tambahkan **API Key** sendiri lewat ikon ⚙ di kanan atas."
-        : "Halo! Atur **Base URL** dan **API Key** lewat ikon ⚙ di kanan atas, lalu mulai ngobrol."
-    );
-    row.appendChild(b);
-    msgsBox.appendChild(row);
+    renderChatEmpty();
   } else {
-    chat.forEach((m) => addMessageEl(m.role, m.content, { atts: m.atts }));
+    chat.forEach((m, i) =>
+      addMessageEl(m.role, m.content, {
+        atts: m.atts,
+        canRetry: m.role === "assistant" && i === chat.length - 1,
+      })
+    );
   }
   // kalau sesi ini masih menunggu balasan, tampilkan bubble loading lagi
   // (misal user pindah sesi lalu balik lagi)
@@ -292,6 +375,7 @@ function renderChat() {
   }
   msgsBox.scrollTop = msgsBox.scrollHeight;
   updateTopTitle();
+  updateSendState();
 }
 
 function autoGrow() {
@@ -301,4 +385,7 @@ function autoGrow() {
   // scrollbar internal hanya saat konten melebihi max-height (110px)
   chatInput.style.overflowY = sh > 110 ? "auto" : "hidden";
 }
-chatInput.addEventListener("input", autoGrow);
+chatInput.addEventListener("input", () => {
+  autoGrow();
+  updateSendState();
+});

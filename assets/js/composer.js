@@ -128,6 +128,30 @@ async function sendChat() {
   }
 }
 
+function retryLastAssistant() {
+  const sess = curSession();
+  if (!sess || busy.has(sess.id)) return;
+  const msgs = sess.messages;
+  const last = msgs[msgs.length - 1];
+  if (!last || last.role !== "assistant") return;
+  msgs.pop();
+  const u = msgs[msgs.length - 1];
+  if (!u || u.role !== "user") {
+    saveStore(sess);
+    renderChat();
+    return;
+  }
+  msgs.pop();
+  saveStore(sess);
+  chatInput.value = u.content || "";
+  pending = (u.atts || []).concat(pending);
+  renderAttbar();
+  autoGrow();
+  updateSendState();
+  renderChat();
+  sendChat();
+}
+
 btnSend.addEventListener("click", sendChat);
 chatInput.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) {

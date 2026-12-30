@@ -6,6 +6,39 @@
 let lastImg = null;
 let generating = false;
 let refImg = null; // {name, dataUrl} gambar referensi untuk edit
+let imgGreetPicked = false;
+
+function renderImgGreeting(force) {
+  if (imgGreetPicked && !force) return;
+  imgGreetPicked = true;
+  renderGreetingInto($("#imgGreet"), pickGreeting("img"));
+}
+
+function setPillBtnLabel(btn, text) {
+  const sp = btn && btn.querySelector("span");
+  if (sp) sp.textContent = text;
+  else if (btn) btn.textContent = text;
+}
+
+function syncImgPillLabels() {
+  const size = $("#imgSize").value;
+  const map = {
+    "1024x1024": "1024 × 1024",
+    "1024x1792": "Potret · 1024 × 1792",
+    "1792x1024": "Lanskap · 1792 × 1024",
+  };
+  let sizeTxt = map[size] || "Custom";
+  if (size === "custom") {
+    const w = Math.round(Number($("#imgW").value)),
+      h = Math.round(Number($("#imgH").value));
+    if (w >= 64 && h >= 64) sizeTxt = w + " × " + h;
+  }
+  const sl = $("#imgSizeLabel");
+  if (sl) sl.textContent = sizeTxt;
+  const fmt = $("#imgFormat").value;
+  const fl = $("#imgFormatLabel");
+  if (fl) fl.textContent = "Format: " + (fmt || "auto");
+}
 
 function setGenLoading(on) {
   const b = $("#btnGen");
@@ -23,20 +56,17 @@ function renderRef() {
     btn = $("#btnPickImg");
   prev.innerHTML = "";
   if (!refImg) {
-    btn.textContent = "+ Pilih gambar";
-    nameEl.textContent = "Belum ada gambar";
+    setPillBtnLabel(btn, "Referensi");
+    nameEl.textContent = "Belum ada gambar referensi";
     return;
   }
-  btn.textContent = "Ganti gambar";
+  setPillBtnLabel(btn, "Ganti referensi");
   nameEl.textContent = refImg.name + " · aktif";
   const im = el("img");
   im.src = refImg.dataUrl;
   im.alt = refImg.name;
-  im.style.cssText =
-    "width:100%;max-height:260px;object-fit:contain;border-radius:12px;margin-top:10px;display:block;background:var(--img-bg)";
   prev.appendChild(im);
   const rm = el("button", "btn ghost", "Hapus gambar referensi");
-  rm.style.marginTop = "8px";
   rm.addEventListener("click", () => {
     refImg = null;
     renderRef();
@@ -186,6 +216,7 @@ function imgSizeValue() {
 function syncImgSizeUI() {
   const custom = $("#imgSize").value === "custom";
   $("#customSizeRow").style.display = custom ? "" : "none";
+  syncImgPillLabels();
 }
 
 function applyCfgToImgOpts() {
@@ -204,11 +235,13 @@ function applyCfgToImgOpts() {
   if (cfg.imgFormat !== f) cfg.imgFormat = f; // buang nilai lama yang tak didukung
   $("#imgFormat").value = f;
   syncImgSizeUI();
+  syncImgPillLabels();
   $("#btnGen").textContent = refImg ? "Edit & Generate" : "Generate";
 }
 
 $("#imgSize").addEventListener("change", () => {
   syncImgSizeUI();
+  syncImgPillLabels();
   if ($("#imgSize").value === "custom" && (!$("#imgW").value || !$("#imgH").value)) {
     const m = String(cfg.imgSize || "").match(/^(\d{2,5})x(\d{2,5})$/);
     if (m) {
@@ -228,6 +261,7 @@ $("#imgSize").addEventListener("change", () => {
 });
 ["#imgW", "#imgH"].forEach((sel) =>
   $(sel).addEventListener("input", () => {
+    syncImgPillLabels();
     const v = imgSizeValue();
     if (v) {
       cfg.imgSize = v;
@@ -237,6 +271,7 @@ $("#imgSize").addEventListener("change", () => {
 );
 $("#imgFormat").addEventListener("change", () => {
   cfg.imgFormat = $("#imgFormat").value || "";
+  syncImgPillLabels();
   saveCfg();
   log("img", "Format gambar: " + (cfg.imgFormat || "otomatis"));
 });
@@ -267,7 +302,7 @@ async function generateImage() {
 
   generating = true;
   setGenLoading(true);
-  $("#imgOut").innerHTML = "";
+  $("#imgOut").innerHTML = '<div class="img-skel" aria-label="Membuat gambar"></div>';
 
   const genUrl = endpoint(prov.baseUrl, "/images/generations");
   const editUrl = endpoint(prov.baseUrl, "/images/edits");
@@ -411,6 +446,10 @@ async function generateImage() {
         (refImg ? genUrl + " / " + editUrl : genUrl) +
         ")";
     }
+    if (outFmt && /(output_format|\bformat\b|mime|media type)/i.test(msg)) {
+      msg += " Coba pilih format Otomatis.";
+    }
+    $("#imgOut").innerHTML = "";
     toast("Error: " + msg);
     log("img", "✖ " + msg, "err");
   } finally {
@@ -534,3 +573,4 @@ async function downloadImage() {
 }
 
 $("#btnGen").addEventListener("click", generateImage);
+renderImgGreeting();
