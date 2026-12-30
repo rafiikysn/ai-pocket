@@ -2,13 +2,15 @@
 """Dev server lokal untuk AI Pocket (stdlib saja, tanpa dependensi).
 
 - Menyajikan folder proyek di 0.0.0.0:<port> (default 8080) supaya bisa dibuka dari HP di Wi-Fi yang sama.
-- Cache-Control: no-store, jadi refresh HP selalu ambil versi terbaru.
+- Cache-Control: no-store untuk HTML/API; aset statis ber-?v= di-cache lama.
+- Respons teks (HTML/CSS/JS) dikompres gzip bila browser mendukung.
 - Untuk HTML, disuntik skrip auto-reload kecil (polling /__mtime tiap 1.5 detik).
-  Tambahkan ?noreload=1 di URL kalau tidak mau auto-reload.
+  Tambahkan ?noreload=1 di URL atau set AIPOCKET_NO_RELOAD=1 untuk mematikannya.
 
 Pakai:  python3 dev-server.py [port]
 """
 import functools
+import gzip
 import html
 import io
 import json
@@ -27,6 +29,7 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8080
 # Di VPS di belakang reverse proxy (Caddy/Nginx), set AIPOCKET_HOST=127.0.0.1
 BIND_HOST = os.environ.get("AIPOCKET_HOST", "0.0.0.0")
+NO_RELOAD = os.environ.get("AIPOCKET_NO_RELOAD") == "1"
 # Proxy opsional untuk provider yang menolak CORS/CSRF browser (mis. Subgate).
 # Default upstream tetap https://subgate.web.id; bisa diganti lewat env.
 PROXY_PREFIX = "/proxy"
@@ -366,6 +369,18 @@ RELOAD_SNIPPET = b"""
 """
 
 
+TEXT_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".htm": "text/html; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".json": "application/json; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".txt": "text/plain; charset=utf-8",
+}
+ASSET_REF_RE = re.compile(rb'((?:href|src)=")(assets/[^"?]+)(")')
+
+
 def mtime_stamp():
     """Cap waktu gabungan index.html + seluruh assets/ (perubahan file apa pun memicu reload)."""
     newest, total, count = 0, 0, 0
@@ -427,8 +442,15 @@ class Handler(SimpleHTTPRequestHandler):
     server_version = "AIPocketDev/1.0"
 
     def end_headers(self):
-        self.send_header("Cache-Control", "no-store, must-revalidate")
-        self.send_header("Pragma", "no-cache")
+        path, _, query = self.path.partition("?")
+        immutable = path.startswith("/assets/") and any(
+            part.startswith("v=") for part in query.split("&")
+        )
+        if immutable:
+            self.send_header("Cache-Control", "public, max-age=31536000, immutable")
+        else:
+            self.send_header("Cache-Control", "no-store, must-revalidate")
+            self.send_header("Pragma", "no-cache")
         super().end_headers()
 
     def _is_proxy(self):
@@ -693,26 +715,57 @@ class Handler(SimpleHTTPRequestHandler):
             return
         super().do_GET()
 
+    def _accepts_gzip(self):
+        return "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+
+    def _versioned_html(self, data):
+        def repl(m):
+            rel = m.group(2).decode("utf-8")
+            try:
+                st = os.stat(os.path.join(ROOT, *rel.split("/")))
+            except OSError:
+                return m.group(0)
+            version = ("%x-%x" % (st.st_mtime_ns, st.st_size)).encode()
+            return m.group(1) + m.group(2) + b"?v=" + version + m.group(3)
+
+        return ASSET_REF_RE.sub(repl, data)
+
+    def _send_text(self, data, content_type):
+        if self._accepts_gzip() and len(data) > 256:
+            data = gzip.compress(data, compresslevel=6, mtime=0)
+            encoding = "gzip"
+        else:
+            encoding = None
+        self.send_response(200)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(data)))
+        if encoding:
+            self.send_header("Content-Encoding", encoding)
+        self.send_header("Vary", "Accept-Encoding")
+        self.end_headers()
+        return io.BytesIO(data)
+
     def send_head(self):
         path = self.translate_path(self.path)
         if os.path.isdir(path):
             path = os.path.join(path, "index.html")
-        if os.path.isfile(path) and path.lower().endswith((".html", ".htm")):
+        ext = os.path.splitext(path)[1].lower()
+        content_type = TEXT_TYPES.get(ext)
+        if content_type and os.path.isfile(path):
             try:
                 with open(path, "rb") as f:
                     data = f.read()
             except OSError:
                 return super().send_head()
-            marker = b"</body>"
-            if marker in data:
-                data = data.replace(marker, RELOAD_SNIPPET + marker, 1)
-            else:
-                data += RELOAD_SNIPPET
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            return io.BytesIO(data)
+            if ext in (".html", ".htm"):
+                data = self._versioned_html(data)
+                if not NO_RELOAD:
+                    marker = b"</body>"
+                    if marker in data:
+                        data = data.replace(marker, RELOAD_SNIPPET + marker, 1)
+                    else:
+                        data += RELOAD_SNIPPET
+            return self._send_text(data, content_type)
         return super().send_head()
 
     def log_message(self, fmt, *args):

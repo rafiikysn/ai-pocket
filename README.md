@@ -36,6 +36,9 @@ python3 dev-server.py        # or: python3 dev-server.py 3000
 > including hidden files and logs. Use it only on trusted networks, or restrict it with
 > `AIPOCKET_HOST=127.0.0.1`.
 
+Text assets are gzip-compressed, and versioned asset URLs (`?v=...`) are cached by the browser.
+On a public deployment, set `AIPOCKET_NO_RELOAD=1` to disable the dev auto-reload polling.
+
 ## Features
 
 |                             |                                                                                                                                  |
