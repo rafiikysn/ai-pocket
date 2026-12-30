@@ -1,5 +1,20 @@
 "use strict";
 
+function chatMessageText(msg) {
+  if (!msg) return "";
+  if (typeof msg.content === "string") return msg.content.trim();
+  if (Array.isArray(msg.content)) {
+    return msg.content
+      .map((part) => {
+        if (typeof part === "string") return part;
+        return part && typeof part.text === "string" ? part.text : "";
+      })
+      .join("")
+      .trim();
+  }
+  return "";
+}
+
 async function sendChat() {
   const sess = curSession();
   const sid = sess.id;
@@ -53,32 +68,46 @@ async function sendChat() {
   );
 
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + prov.apiKey,
-      },
-      body: JSON.stringify({ model: prov.curChat, messages: messages }),
-    });
+    let content = "";
+    for (let attempt = 0; ; attempt++) {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + prov.apiKey,
+        },
+        body: JSON.stringify({ model: prov.curChat, messages: messages }),
+      });
 
-    if (!res.ok) throw new Error(await readError(res));
+      if (!res.ok) throw new Error(await readError(res));
 
-    let data;
-    try {
-      data = await res.json();
-    } catch {
-      throw new Error(
-        "Respons bukan JSON valid — Base URL kemungkinan salah atau server bukan OpenAI-compatible."
-      );
-    }
+      let data;
+      try {
+        data = await res.json();
+      } catch {
+        throw new Error(
+          "Respons bukan JSON valid — Base URL kemungkinan salah atau server bukan OpenAI-compatible."
+        );
+      }
 
-    const choice = data && data.choices && data.choices[0];
-    const content = choice && ((choice.message && choice.message.content) || choice.text);
+      const choice = data && data.choices && data.choices[0];
+      content = chatMessageText(choice && choice.message);
+      if (!content && choice && typeof choice.text === "string") content = choice.text.trim();
 
-    if (typeof content !== "string" || !content.trim()) {
+      if (content) break;
+
       const em = data && data.error && (data.error.message || data.error);
-      throw new Error(em || "Respons kosong dari model. Cek nama model di Pengaturan.");
+      if (em) throw new Error(em);
+      const finish =
+        choice && choice.finish_reason ? " (finish_reason: " + choice.finish_reason + ")" : "";
+      if (attempt === 0) {
+        log("chat", "← 200 · model balas kosong" + finish + " — coba ulang", "warn");
+        await new Promise((resolve) => setTimeout(resolve, 600));
+        continue;
+      }
+      throw new Error(
+        "Respons kosong dari model" + finish + ". Coba kirim ulang atau ganti model di Pengaturan."
+      );
     }
 
     if (!sessions.includes(sess)) {

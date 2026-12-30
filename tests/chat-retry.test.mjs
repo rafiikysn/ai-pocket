@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { bootApp } from "./helpers/app.mjs";
+
+async function setup(fetch) {
+  const app = bootApp({
+    fetch,
+    beforeParse(w) {
+      w.confirm = () => true;
+      w.prompt = () => "Nama baru";
+    },
+  });
+  await app.sleep(30);
+  app.click("#btnSettings");
+  app.setVal("#setBase", "http://127.0.0.1:8765/v1");
+  app.setVal("#setKey", "sk-test-123");
+  app.click("#btnSave");
+  await app.sleep(20);
+  return app;
+}
+
+test("chat: balasan kosong dicoba ulang, lalu sukses (content array didukung)", async () => {
+  let calls = 0;
+  const app = await setup(async () => {
+    calls++;
+    if (calls === 1) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [{ message: { role: "assistant", content: "   " }, finish_reason: "stop" }],
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: [{ type: "text", text: "Jawaban setelah retry" }],
+            },
+          },
+        ],
+      }),
+    };
+  });
+
+  app.setVal("#chatInput", "halo");
+  app.click("#btnSend");
+  await app.sleep(750);
+  assert.equal(calls, 2);
+  assert.equal(app.w.eval("curSession().messages.at(-1).content"), "Jawaban setelah retry");
+  assert.equal(app.errs.length, 0, app.errs.join("\n"));
+  app.w.close();
+});
+
+test("chat: balasan kosong terus-menerus error menyebut finish_reason dan input dikembalikan", async () => {
+  let calls = 0;
+  const app = await setup(async () => {
+    calls++;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { role: "assistant", content: "" }, finish_reason: "length" }],
+      }),
+    };
+  });
+
+  app.setVal("#chatInput", "halo");
+  app.click("#btnSend");
+  await app.sleep(750);
+  assert.equal(calls, 2);
+  assert.match(app.toastTxt(), /Respons kosong dari model \(finish_reason: length\)/);
+  assert.equal(app.w.eval("curSession().messages.length"), 0);
+  assert.equal(app.$("#chatInput").value, "halo");
+  app.w.close();
+});
