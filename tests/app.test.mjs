@@ -216,3 +216,20 @@ test("log debug: mencatat kejadian, tidak membocorkan key, bisa dihapus", async 
   assert.equal(w.eval("LOGS.length"), 0);
   assert.match($("#logView").textContent, /belum ada log/i);
 });
+
+test("picker modern: semua select terbungkus tombol dan pilihan lewat sheet tanpa radio", () => {
+  const { d, w } = app;
+  assert.equal(d.querySelectorAll("select").length - 1, d.querySelectorAll(".csel").length);
+  assert.equal(d.querySelector("#rapatJudge").closest(".csel"), null);
+  const btn = d.querySelector("#imgFormat").closest(".csel").querySelector(".csel-btn");
+  btn.click();
+  const picker = d.querySelector("#picker");
+  assert.ok(picker.classList.contains("on"));
+  assert.equal(d.querySelector("#pickerTitle").textContent, "Format gambar");
+  const opts = [...d.querySelectorAll("#picker .picker-opt")];
+  assert.equal(opts.length, 4);
+  assert.equal(d.querySelectorAll("#picker input").length, 0);
+  opts[1].click();
+  assert.equal(w.eval("document.querySelector('#imgFormat').value"), "png");
+  assert.equal(picker.classList.contains("on"), false);
+});
