@@ -29,10 +29,9 @@ function sessionLabel(s) {
   return s.title && s.title !== "Sesi baru" ? s.title : "Chat Baru";
 }
 
-function renderDrawer() {
-  const list = $("#dlist");
+function renderDrawerInto(list, arr) {
+  if (!list) return;
   list.innerHTML = "";
-  const arr = sessions.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
   let group = "";
 
   arr.forEach((s) => {
@@ -57,6 +56,7 @@ function renderDrawer() {
     row.appendChild(more);
 
     row.addEventListener("click", () => {
+      if (document.body.dataset.tab !== "chat") switchTab("chat");
       switchSession(s.id);
       closeDrawer();
     });
@@ -64,6 +64,12 @@ function renderDrawer() {
   });
 
   if (!arr.length) list.appendChild(el("div", "empty", "Belum ada sesi."));
+}
+
+function renderDrawer() {
+  const arr = sessions.slice().sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  renderDrawerInto($("#dlist"), arr);
+  renderDrawerInto($("#dlistSide"), arr);
 }
 
 function openSessMenu(id) {
@@ -117,6 +123,7 @@ function newChatSession() {
   curId = pruneEmpty(s.id);
   syncChat();
   saveStore(null);
+  if (document.body.dataset.tab !== "chat") switchTab("chat");
   renderChat();
   updateSendState();
   closeDrawer();
@@ -149,8 +156,31 @@ function deleteSession(id) {
   toast("Sesi dihapus.", "ok");
 }
 
-$("#btnDrawer").addEventListener("click", openDrawer);
+const SIDEBAR_KEY = "aipocket.sidebarCollapsed.v1";
+try {
+  if (localStorage.getItem(SIDEBAR_KEY) === "1") document.body.classList.add("side-collapsed");
+} catch {}
+
+function isDesktop() {
+  return typeof window.matchMedia === "function" && window.matchMedia("(min-width: 700px)").matches;
+}
+
+function handleDrawerBtn() {
+  if (isDesktop()) {
+    const collapsed = document.body.classList.toggle("side-collapsed");
+    try {
+      localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0");
+    } catch {}
+    return;
+  }
+  openDrawer();
+}
+$("#btnDrawer").addEventListener("click", handleDrawerBtn);
+const btnDrawerSide = $("#btnDrawerSide");
+if (btnDrawerSide) btnDrawerSide.addEventListener("click", handleDrawerBtn);
 $("#btnNewSession").addEventListener("click", newChatSession);
+const btnNewSessionSide = $("#btnNewSessionSide");
+if (btnNewSessionSide) btnNewSessionSide.addEventListener("click", newChatSession);
 $("#actRename").addEventListener("click", () => {
   const id = menuSessId;
   const s = sessions.find((x) => x.id === id);
@@ -167,23 +197,4 @@ $("#actDelete").addEventListener("click", () => {
   closeSessMenu();
   if (id) deleteSession(id);
 });
-
-$("#btnClear").addEventListener("click", () => {
-  if (busy.has(curId)) {
-    toast("Tunggu balasan selesai dulu sebelum mengosongkan sesi.");
-    return;
-  }
-  if (!chat.length) {
-    toast("Riwayat sesi ini sudah kosong.");
-    return;
-  }
-  if (!confirm("Kosongkan semua pesan di sesi ini?")) return;
-  const s = curSession();
-  s.messages = [];
-  s.title = "Sesi baru";
-  syncChat();
-  saveStore(s);
-  renderChat();
-  updateSendState();
-  toast("Sesi dikosongkan.", "ok");
-});
+renderDrawer();

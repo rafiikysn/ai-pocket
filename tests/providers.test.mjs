@@ -71,7 +71,7 @@ test("migrasi config format lama (flat) → satu provider, field lama dibuang", 
     assert.equal("baseUrl" in stored, false);
     assert.equal("apiKey" in stored, false);
     assert.equal("chatModels" in stored, false);
-    assert.equal(stored.imgEnabled, true);
+    assert.equal("imgEnabled" in stored, false);
     assert.equal(stored.system, "sys");
     assert.equal(stored.imgSize, "512x512");
     assert.equal(stored.imgFormat, "png");
@@ -158,7 +158,7 @@ test("request memakai Base URL, API key, dan model milik provider aktif", async 
   await sleep(20);
   const opts = [...app.d.querySelectorAll("#chatModel option")].map((o) => o.value);
   assert.equal(opts.includes("anthropic/claude-3.5-sonnet"), false);
-  assert.equal(w.eval("document.querySelector('#chatModel').value"), "Model Demo (Uji Coba)");
+  assert.equal(w.eval("document.querySelector('#chatModel').value"), "Model Demo");
 
   reqs.length = 0;
   setVal("#chatInput", "halo dari lokal");

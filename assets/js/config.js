@@ -16,7 +16,8 @@ const MAX_PROVIDERS = 20;
 const DEMO_ID = "demo";
 const DEMO_NAME = "Uji Coba";
 const DEMO_BASE = "/demo/v1";
-const DEMO_MODEL = "Model Demo (Uji Coba)";
+const DEMO_MODEL = "Model Demo";
+const DEMO_MODEL_LEGACY = "Model Demo (Uji Coba)";
 const DEMO_IMG_MODEL = "Gambar tidak tersedia di mode uji coba";
 
 /* Pengaturan global (bukan per-provider) */
@@ -34,10 +35,8 @@ const DEFAULTS = {
   theme: "auto",
   system: "",
   imgEditMode: "auto",
-  imgEnabled: false,
   imgSize: "1024x1024",
   imgFormat: "",
-  rapatEnabled: true,
 };
 
 function loadJSON(k, fb) {
@@ -176,11 +175,31 @@ let cfg = Object.assign({}, DEFAULTS, loadJSON(CFG_KEY, {}));
   }
 
   cfg.providers = list;
+  for (const p of list) {
+    const nextModels = p.chatModels.map((m) => (m === DEMO_MODEL_LEGACY ? DEMO_MODEL : m));
+    if (nextModels.some((m, i) => m !== p.chatModels[i])) {
+      p.chatModels = nextModels;
+      migrated = true;
+    }
+    if (p.curChat === DEMO_MODEL_LEGACY) {
+      p.curChat = DEMO_MODEL;
+      migrated = true;
+    }
+  }
   if (!cfg.providers.some((p) => p.id === cfg.curProvider)) {
     cfg.curProvider = cfg.providers[0].id;
     migrated = true;
   }
-  for (const k of ["baseUrl", "apiKey", "chatModels", "imgModels", "curChat", "curImg"]) {
+  for (const k of [
+    "baseUrl",
+    "apiKey",
+    "chatModels",
+    "imgModels",
+    "curChat",
+    "curImg",
+    "imgEnabled",
+    "rapatEnabled",
+  ]) {
     if (k in cfg) {
       delete cfg[k];
       migrated = true;
@@ -190,8 +209,6 @@ let cfg = Object.assign({}, DEFAULTS, loadJSON(CFG_KEY, {}));
     cfg.theme = "auto";
     migrated = true;
   }
-  const hadRapat = "rapat" in cfg && cfg.rapat && typeof cfg.rapat === "object";
-  cfg.rapatEnabled = cfg.rapatEnabled !== false;
   const r = Object.assign(
     {},
     RAPAT_DEFAULTS,
@@ -212,9 +229,17 @@ let cfg = Object.assign({}, DEFAULTS, loadJSON(CFG_KEY, {}));
       model: typeof a.model === "string" ? a.model : "",
     }));
   cfg.rapat = r;
-  if (!hadRapat || !("rapatEnabled" in cfg)) migrated = true;
+  for (const a of r.agents) {
+    if (a.model === DEMO_MODEL_LEGACY) {
+      a.model = DEMO_MODEL;
+      migrated = true;
+    }
+  }
+  if (r.judgeModel === DEMO_MODEL_LEGACY) {
+    r.judgeModel = DEMO_MODEL;
+    migrated = true;
+  }
   if (!["auto", "gen", "edit"].includes(cfg.imgEditMode)) cfg.imgEditMode = "auto";
-  cfg.imgEnabled = cfg.imgEnabled === true;
   if (typeof cfg.system !== "string") cfg.system = "";
   if (typeof cfg.imgSize !== "string") cfg.imgSize = DEFAULTS.imgSize;
   if (typeof cfg.imgFormat !== "string") cfg.imgFormat = "";

@@ -1,10 +1,25 @@
 "use strict";
 
+const DEMO_DISMISS_KEY = "aipocket.demoDismissed.v1";
+let demoDismissed = false;
+try {
+  demoDismissed = localStorage.getItem(DEMO_DISMISS_KEY) === "1";
+} catch {}
+
+function closeDemoNotices() {
+  demoDismissed = true;
+  try {
+    localStorage.setItem(DEMO_DISMISS_KEY, "1");
+  } catch {}
+  renderDemoNotices();
+}
+
 function renderDemoNotices() {
+  const show = !demoDismissed;
   const chatNote = $("#demoNoteChat");
-  if (chatNote) chatNote.hidden = !isDemoProvider(activeProvider());
+  if (chatNote) chatNote.hidden = !show || !isDemoProvider(activeProvider());
   const imgNote = $("#demoNoteImg");
-  if (imgNote) imgNote.hidden = !isDemoProvider(activeProvider());
+  if (imgNote) imgNote.hidden = !show || !isDemoProvider(activeProvider());
 
   const rapatNote = $("#demoNoteRapat");
   if (!rapatNote) return;
@@ -19,8 +34,12 @@ function renderDemoNotices() {
   } else {
     demo = cfg.providers.some(isDemoProvider);
   }
-  rapatNote.hidden = !demo;
+  rapatNote.hidden = !show || !demo;
 }
+
+document
+  .querySelectorAll("[data-close-demo]")
+  .forEach((b) => b.addEventListener("click", closeDemoNotices));
 
 /* ════════════════════════════════════════════════════════════
    INIT
@@ -28,7 +47,6 @@ function renderDemoNotices() {
 renderDemoNotices();
 refreshModelSelects();
 applyCfgToImgOpts();
-applyFeatureFlags();
 switchTab("chat");
 renderChat();
 updateSendState();
@@ -43,8 +61,6 @@ log(
     (prov.baseUrl || "–") +
     " · chat=" +
     prov.curChat +
-    " · gambar=" +
-    (cfg.imgEnabled ? "on" : "off") +
     " · sesi=" +
     sessions.length
 );

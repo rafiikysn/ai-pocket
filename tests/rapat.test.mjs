@@ -9,7 +9,6 @@ const CFG_LEGACY = {
   imgModels: ["dall-e-3"],
   curChat: "gpt-4o-mini",
   curImg: "dall-e-3",
-  imgEnabled: false,
   system: "",
 };
 
@@ -50,7 +49,7 @@ async function waitFor(a, expr, ms = 3000) {
 
 after(() => apps.forEach((a) => a.w.close()));
 
-test("pengaturan: tab Umum/Provider/Rapat/Log, simpan default rapat, toggle tab Rapat", async () => {
+test("pengaturan: tab Umum/Provider/Rapat/Log, simpan default rapat, tab selalu tampil", async () => {
   const a = boot({ fetch: async () => jsonRes({}, 404) });
   await a.sleep(25);
   const { $, d, click, setVal, setChecked, w } = a;
@@ -96,15 +95,11 @@ test("pengaturan: tab Umum/Provider/Rapat/Log, simpan default rapat, toggle tab 
   click("#btnSettings");
   assert.ok(d.querySelector('.tpane.on[data-setpane="umum"]'));
 
-  // toggle tab Rapat off → navigasi tersembunyi & pindah kembali ke chat
-  setChecked("#setRapatEnabled", false);
-  assert.equal(w.eval("cfg.rapatEnabled"), false);
-  assert.ok(d.body.classList.contains("norapat"));
-  click("#btnSave");
-  await a.sleep(10);
+  // tidak ada toggle fitur lagi; tab Gambar dan Rapat selalu tampil
   click('nav button[data-tab="rapat"]');
-  assert.equal($("#viewChat").classList.contains("on"), true);
-  assert.equal($("#viewRapat").classList.contains("on"), false);
+  assert.equal($("#viewRapat").classList.contains("on"), true);
+  assert.equal(d.querySelector("#setRapatEnabled"), null);
+  assert.equal(d.querySelector("#setImgEnabled"), null);
 });
 
 test("rapat: cari sumber web → debat non-streaming → sitasi dicek → juri → riwayat", async () => {

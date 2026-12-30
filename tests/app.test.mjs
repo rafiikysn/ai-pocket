@@ -59,7 +59,6 @@ test("pengaturan: simpan Base URL + API key ke localStorage & validasi URL", asy
 
   setVal("#setBase", "http://127.0.0.1:8765/v1/");
   setVal("#setKey", "sk-test-123");
-  setChecked("#setImgEnabled", true);
   click("#btnSave");
   await sleep(20);
   assert.equal($("#sheet").classList.contains("on"), false);
@@ -69,7 +68,7 @@ test("pengaturan: simpan Base URL + API key ke localStorage & validasi URL", asy
   const stored = JSON.parse(w.localStorage.getItem("aipocket.config.v1"));
   assert.equal(stored.providers[0].apiKey, "sk-test-123");
   assert.equal("apiKey" in stored, false);
-  assert.equal(stored.imgEnabled, true);
+  assert.equal("imgEnabled" in stored, false);
   assert.equal($("#viewImg") !== null, true);
 });
 
@@ -137,7 +136,7 @@ test("sesi: baru, ganti nama, pindah, hapus", async () => {
 
 test("gambar: ukuran custom + format webp dikirim sebagai output_format", async () => {
   const { $, click, setVal, sleep, w, d } = app;
-  w.eval("activeProvider().curImg='gpt-image-1'; cfg.imgEnabled=true;");
+  w.eval("activeProvider().curImg='gpt-image-1';");
   d.querySelector('nav button[data-tab="img"]').dispatchEvent(
     new w.MouseEvent("click", { bubbles: true })
   );
@@ -181,6 +180,19 @@ test("sisa opsi ICO sudah bersih: cfg lama 'ico' direset ke Otomatis", async () 
   assert.equal($("#imgFormat").value, "");
   assert.equal(typeof w.icoFromPng, "undefined");
   assert.equal(w.eval("IMG_MIME.ico === undefined"), true);
+});
+
+test("sidebar desktop: daftar sesi tampil default dan bisa diciutkan", async () => {
+  const { click, d, w } = app;
+  assert.ok(d.querySelectorAll("#dlistSide .ditem").length >= 1);
+  w.matchMedia = (q) => ({ matches: q === "(min-width: 700px)" });
+  click("#btnDrawerSide");
+  assert.equal(d.body.classList.contains("side-collapsed"), true);
+  assert.equal(w.localStorage.getItem("aipocket.sidebarCollapsed.v1"), "1");
+  click("#btnDrawerSide");
+  assert.equal(d.body.classList.contains("side-collapsed"), false);
+  assert.equal(w.localStorage.getItem("aipocket.sidebarCollapsed.v1"), "0");
+  delete w.matchMedia;
 });
 
 test("log debug: mencatat kejadian, tidak membocorkan key, bisa dihapus", async () => {

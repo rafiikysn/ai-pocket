@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0f1115" />
+    <meta name="theme-color" content="#121718" />
     <meta name="color-scheme" content="dark light" />
     <meta
       name="description"
@@ -15,306 +15,498 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%92%AC%3C/text%3E%3C/svg%3E"
     />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
     <link rel="stylesheet" href="assets/css/base.css" />
     <link rel="stylesheet" href="assets/css/layout.css" />
     <link rel="stylesheet" href="assets/css/chat.css" />
     <link rel="stylesheet" href="assets/css/math.css" />
     <link rel="stylesheet" href="assets/css/components.css" />
   </head>
-  <body>
-    <div class="topbar">
-      <button class="iconbtn" id="btnDrawer" title="Daftar sesi" aria-label="Daftar sesi">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-          <path d="M3 6h18v2H3V6zm0 5h18v2H3v-2zm0 5h18v2H3v-2z" />
-        </svg>
-      </button>
-      <div class="title" id="topTitle">Chat AI</div>
-      <button class="iconbtn" id="btnSettings" title="Pengaturan" aria-label="Pengaturan">
-        <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-          <path
-            d="M19.14 12.94a7.7 7.7 0 0 0 .05-.94 7.7 7.7 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.05.62-.05.94s.01.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.24 1.12-.56 1.62-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
-          />
-        </svg>
-      </button>
-    </div>
+  <body data-tab="chat">
+    <div class="app">
+      <!-- ══ TOP BAR ══ -->
+      <div class="topbar">
+        <button class="iconbtn" id="btnDrawer" title="Daftar sesi" aria-label="Daftar sesi">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M4 7h16v2H4V7zm0 4h16v2H4v-2zm0 4h16v2H4v-2z" />
+          </svg>
+        </button>
 
-    <main>
-      <!-- ══ TAB 1: CHAT ══ -->
-      <section class="view on" id="viewChat">
-        <div class="bar">
-          <select id="chatModel" aria-label="Model chat"></select>
-          <button class="mini" id="btnClear" title="Kosongkan sesi ini">Bersih</button>
-        </div>
-        <div class="demo-note" id="demoNoteChat" hidden>
-          <b>Mode Uji Coba.</b> Model demo bawaan memiliki kualitas dan kecepatan terbatas. Untuk
-          hasil terbaik, tambahkan API key Anda sendiri di Settings. Jangan gunakan mode uji coba
-          untuk data pribadi atau rahasia.
-        </div>
-        <div id="msgs"></div>
-        <div class="attbar" id="attbar"></div>
-        <div class="composer">
-          <button class="attachbtn" id="btnAttach" aria-label="Lampirkan gambar atau file">
-            <svg viewBox="0 0 24 24">
-              <path
-                d="M16.5 6v11.5a4.5 4.5 0 0 1-9 0V5a3 3 0 0 1 6 0v11a1.5 1.5 0 0 1-3 0V6H9v10a3 3 0 0 0 6 0V5a4.5 4.5 0 0 0-9 0v12.5a6 6 0 0 0 12 0V6z"
-              />
-            </svg>
-          </button>
-          <input
-            id="fileChat"
-            type="file"
-            multiple
-            hidden
-            accept="image/*,text/*,.txt,.md,.markdown,.json,.csv,.log,.xml,.yaml,.yml,.js,.mjs,.ts,.tsx,.py,.html,.htm,.css,.sh,.c,.h,.cpp,.java,.kt,.go,.rs,.sql,.ini,.conf,.srt,.vtt,.php,.rb,.lua"
-          />
-          <textarea id="chatInput" rows="1" placeholder="Tulis pesan…"></textarea>
-          <button class="send" id="btnSend" aria-label="Kirim">
-            <svg viewBox="0 0 24 24"><path d="M2.01 21 23 12 2.01 3 2 10l15 2-15 2z" /></svg>
-          </button>
-        </div>
-      </section>
-
-      <!-- ══ TAB 2: IMAGE ══ -->
-      <section class="view" id="viewImg">
-        <div class="bar">
-          <select id="imgModel" aria-label="Model gambar"></select>
-        </div>
-        <div class="demo-note" id="demoNoteImg" hidden>
-          <b>Mode Uji Coba.</b> Pembuatan gambar tidak tersedia di mode uji coba. Tambahkan API key
-          sendiri di Settings untuk memakai fitur gambar.
-        </div>
-        <div class="pane">
-          <div>
-            <div class="lbl">Prompt gambar</div>
-            <textarea
-              id="imgPrompt"
-              rows="3"
-              placeholder="Contoh: kucing oranye pakai kacamata hitam, gaya sinematik"
-            ></textarea>
-          </div>
-          <div class="grid2">
-            <div>
-              <div class="lbl">Ukuran</div>
-              <select id="imgSize">
-                <option value="1024x1024">1024 × 1024 (kotak)</option>
-                <option value="1024x1792">1024 × 1792 (potret)</option>
-                <option value="1792x1024">1792 × 1024 (lanskap)</option>
-                <option value="custom">Custom…</option>
-              </select>
-            </div>
-            <div>
-              <div class="lbl">Format</div>
-              <select id="imgFormat">
-                <option value="">Otomatis (default server)</option>
-                <option value="png">PNG</option>
-                <option value="jpeg">JPEG</option>
-                <option value="webp">WebP</option>
-              </select>
-            </div>
-          </div>
-          <div class="grid2" id="customSizeRow" style="display: none">
-            <div>
-              <div class="lbl">Lebar (px)</div>
-              <input
-                id="imgW"
-                type="number"
-                inputmode="numeric"
-                min="64"
-                max="4096"
-                step="8"
-                placeholder="1024"
-              />
-            </div>
-            <div>
-              <div class="lbl">Tinggi (px)</div>
-              <input
-                id="imgH"
-                type="number"
-                inputmode="numeric"
-                min="64"
-                max="4096"
-                step="8"
-                placeholder="1024"
-              />
-            </div>
-          </div>
-          <div class="hint">
-            Format dikirim ke server sebagai <code>output_format</code> (mis. gpt-image-1). Kalau
-            server menolak, pilih Otomatis. Saat Download, gambar tetap dikonversi ke format yang
-            dipilih.
-          </div>
-          <div>
-            <div class="lbl">
-              Gambar referensi (opsional — untuk edit / modif gambar yang di-upload)
-            </div>
-            <div class="refbox">
-              <button
-                class="btn ghost"
-                id="btnPickImg"
-                style="flex: 0 0 auto; width: auto; padding: 10px 14px"
-              >
-                + Pilih gambar
-              </button>
-              <input id="fileImg" type="file" hidden accept="image/*" />
-              <span class="rname" id="refName">Belum ada gambar</span>
-            </div>
-            <div id="refPrev"></div>
-          </div>
-          <button class="btn" id="btnGen">Generate</button>
-          <div id="imgOut"></div>
-        </div>
-      </section>
-
-      <!-- ══ TAB 3: RAPAT ══ -->
-      <section class="view" id="viewRapat">
-        <div class="bar">
-          <button class="rapatpick" id="btnRapatDrawer" aria-label="Daftar rapat">
-            <span class="rapatpick-title" id="rapatPickLabel">Rapat baru</span>
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+        <div class="tb-center">
+          <div class="tb-only tb-chat tb-model-wrap">
+            <select id="chatModel" class="tb-model" aria-label="Model chat"></select>
+            <svg class="tb-chev" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" />
             </svg>
-          </button>
-          <button class="mini" id="btnRapatNew" title="Rapat baru">Baru</button>
-        </div>
-        <div class="pane" id="rapatSetup">
-          <div class="demo-note" id="demoNoteRapat" hidden>
-            <b>Mode Uji Coba.</b> Agent atau juri memakai model demo bawaan yang kualitasnya
-            terbatas. Untuk hasil rapat yang lebih baik, tambahkan API key Anda sendiri di Settings.
           </div>
-          <div>
-            <div class="lbl">Topik</div>
+          <div class="tb-only tb-img">
+            <span class="title" id="topTitle">Chat Baru</span>
+          </div>
+          <div class="tb-only tb-rapat">
+            <button class="tb-rapat-btn" id="btnRapatDrawer" aria-label="Daftar rapat">
+              <span class="rapatpick-title" id="rapatPickLabel">Rapat baru</span>
+              <svg
+                viewBox="0 0 24 24"
+                width="18"
+                height="18"
+                fill="currentColor"
+                aria-hidden="true"
+              >
+                <path d="M7.41 8.59 12 13.17l4.59-4.58L18 10l-6 6-6-6z" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="tb-side">
+          <button
+            class="iconbtn tb-rapat-new"
+            id="btnRapatNew"
+            title="Rapat baru"
+            aria-label="Rapat baru"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <main>
+        <!-- ══ TAB 1: CHAT ══ -->
+        <section class="view on" id="viewChat">
+          <div class="demo-note" id="demoNoteChat" hidden>
+            <div class="demo-txt">
+              <p class="demo-copy">
+                Model demo bawaan memiliki kualitas dan kecepatan terbatas. Untuk hasil terbaik,
+                tambahkan API key Anda sendiri di Settings. Jangan gunakan mode uji coba untuk data
+                pribadi atau rahasia.
+              </p>
+              <button class="demo-cta" type="button" data-open-settings>Pakai API key</button>
+            </div>
+            <button
+              class="demo-close"
+              type="button"
+              data-close-demo
+              aria-label="Tutup pemberitahuan mode uji coba"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                />
+              </svg>
+            </button>
+          </div>
+          <div id="msgs"></div>
+          <div class="attbar" id="attbar"></div>
+          <div class="composer">
+            <button class="attachbtn" id="btnAttach" aria-label="Lampirkan gambar atau file">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" />
+              </svg>
+            </button>
+            <input
+              id="fileChat"
+              type="file"
+              multiple
+              hidden
+              accept="image/*,text/*,.txt,.md,.markdown,.json,.csv,.log,.xml,.yaml,.yml,.js,.mjs,.ts,.tsx,.py,.html,.htm,.css,.sh,.c,.h,.cpp,.java,.kt,.go,.rs,.sql,.ini,.conf,.srt,.vtt,.php,.rb,.lua"
+            />
+            <textarea id="chatInput" rows="1" placeholder="Tulis pesan…"></textarea>
+            <button class="send" id="btnSend" aria-label="Kirim">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 4 5 11.5l1.5 1.5L11 8.6V20h2V8.6l4.5 4.4L19 11.5z" />
+              </svg>
+            </button>
+          </div>
+        </section>
+
+        <!-- ══ TAB 2: IMAGE ══ -->
+        <section class="view" id="viewImg">
+          <div class="pane">
+            <div class="demo-note" id="demoNoteImg" hidden>
+              <div class="demo-txt">
+                <p class="demo-copy">
+                  Pembuatan gambar tidak tersedia di mode uji coba. Tambahkan API key sendiri di
+                  Settings untuk memakai fitur gambar.
+                </p>
+                <button class="demo-cta" type="button" data-open-settings>Pakai API key</button>
+              </div>
+              <button
+                class="demo-close"
+                type="button"
+                data-close-demo
+                aria-label="Tutup pemberitahuan mode uji coba"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <div class="img-head">
+              <h1 class="greet" id="imgGreet"></h1>
+            </div>
+
+            <textarea
+              id="imgPrompt"
+              class="img-prompt"
+              rows="4"
+              placeholder="Contoh: kucing oranye pakai kacamata hitam, gaya sinematik"
+            ></textarea>
+
+            <div class="pill-row">
+              <label class="pill pill-wide">
+                <span class="pill-label" id="imgSizeLabel">1024 × 1024</span>
+                <select id="imgSize" aria-label="Ukuran gambar">
+                  <option value="1024x1024">1024 × 1024 (kotak)</option>
+                  <option value="1024x1792">1024 × 1792 (potret)</option>
+                  <option value="1792x1024">1792 × 1024 (lanskap)</option>
+                  <option value="custom">Custom…</option>
+                </select>
+              </label>
+              <label class="pill pill-wide">
+                <span class="pill-label" id="imgFormatLabel">Format: Otomatis</span>
+                <select id="imgFormat" aria-label="Format gambar">
+                  <option value="">Otomatis (default server)</option>
+                  <option value="png">PNG</option>
+                  <option value="jpeg">JPEG</option>
+                  <option value="webp">WebP</option>
+                </select>
+              </label>
+              <button class="pill-btn" type="button" id="btnPickImg">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z" />
+                </svg>
+                <span>Referensi</span>
+              </button>
+              <input id="fileImg" type="file" hidden accept="image/*" />
+            </div>
+
+            <div class="custom-size grid2" id="customSizeRow" style="display: none">
+              <div>
+                <div class="lbl">Lebar (px)</div>
+                <input
+                  id="imgW"
+                  type="number"
+                  inputmode="numeric"
+                  min="64"
+                  max="4096"
+                  step="8"
+                  placeholder="1024"
+                />
+              </div>
+              <div>
+                <div class="lbl">Tinggi (px)</div>
+                <input
+                  id="imgH"
+                  type="number"
+                  inputmode="numeric"
+                  min="64"
+                  max="4096"
+                  step="8"
+                  placeholder="1024"
+                />
+              </div>
+            </div>
+
+            <div class="hint" id="refName">Belum ada gambar</div>
+            <div id="refPrev"></div>
+
+            <div class="img-model-row">
+              <div class="lbl">Model</div>
+              <select id="imgModel" aria-label="Model gambar"></select>
+            </div>
+
+            <div class="img-push"></div>
+            <button class="btn" id="btnGen">Generate</button>
+            <div id="imgOut"></div>
+          </div>
+        </section>
+
+        <!-- ══ TAB 3: RAPAT ══ -->
+        <section class="view" id="viewRapat">
+          <div class="pane" id="rapatSetup">
+            <div class="demo-note" id="demoNoteRapat" hidden>
+              <div class="demo-txt">
+                <p class="demo-copy">
+                  Agent atau juri memakai model demo bawaan yang kualitasnya terbatas. Untuk hasil
+                  rapat yang lebih baik, tambahkan API key Anda sendiri di Settings.
+                </p>
+                <button class="demo-cta" type="button" data-open-settings>Pakai API key</button>
+              </div>
+              <button
+                class="demo-close"
+                type="button"
+                data-close-demo
+                aria-label="Tutup pemberitahuan mode uji coba"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
+                  />
+                </svg>
+              </button>
+            </div>
+
+            <div class="rapat-top">
+              <h1 class="greet" id="rapatGreet"></h1>
+            </div>
+
             <input
               id="rapatTopic"
+              class="rapat-input"
               type="text"
-              placeholder="mis. Jahe kurangi mual / Makan siang hemat"
+              placeholder="Topik, mis. Makan siang hemat"
               autocapitalize="off"
             />
-          </div>
-          <div>
-            <div class="lbl">Pertanyaan</div>
             <textarea
               id="rapatQuestion"
+              class="rapat-question"
               rows="3"
-              placeholder="Apa yang mau diputuskan? Tulis jelas biar agent fokus."
+              placeholder="Pertanyaan yang mau diputuskan"
             ></textarea>
+
+            <button class="rapat-config-row" type="button" id="btnOpenRapatSetup">
+              <span class="rc-label">Atur rapat</span>
+              <span class="rc-value">
+                <span id="rapatSummary">3 agent · 2 putaran</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9.29 6.71 13.88 11.3 9.29 15.88 10.7 17.3 16.7 11.3 10.7 5.3z" />
+                </svg>
+              </span>
+            </button>
+            <div class="rapat-config-note">Sumber, juri, dan model agent ada di Atur rapat.</div>
+
+            <div class="rapat-push"></div>
+            <div class="rapat-cost" id="rapatCost">Biaya = 3 agent × 2 putaran + 1 juri</div>
+            <button class="btn" id="btnRapatStart">Mulai rapat</button>
           </div>
-          <div>
-            <div class="lbl">
-              Sumber manual (opsional) — satu per baris: judul | URL | catatan, atau tempel teks
+
+          <div class="pane" id="rapatRun" style="display: none">
+            <div id="rapatViews">
+              <div class="rapathead">
+                <div class="rh-top">
+                  <div class="rh-main">
+                    <div class="lbl">Topik</div>
+                    <div id="rapatRunTopic" class="rapatTopic"></div>
+                    <div class="hint" id="rapatRunStatus"></div>
+                  </div>
+                  <button class="mini" id="btnRapatStop" style="display: none">Stop</button>
+                  <button class="mini" id="btnRapatClose">Tutup</button>
+                </div>
+              </div>
+              <div class="rapat-live-bar" id="rapatLiveBar" hidden>
+                <span class="live-dot"></span><span>Rapat sedang berjalan</span>
+              </div>
             </div>
-            <textarea
-              id="rapatManual"
-              rows="3"
-              placeholder="WHO | https://contoh.id/artikel | catatan singkat&#10;Atau tempel teks catatan bebas"
-            ></textarea>
+            <div id="rapatSteps" class="gchat" aria-live="polite"></div>
+            <div id="rapatSources"></div>
+            <div id="rapatOut"></div>
+            <div class="runcomposer">
+              <div class="crow">
+                <textarea id="rapatMsg" rows="1" placeholder="Tulis pesan…"></textarea>
+                <button class="send" id="btnRapatSend" aria-label="Kirim pesan" disabled>
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 4 5 11.5l1.5 1.5L11 8.6V20h2V8.6l4.5 4.4L19 11.5z" />
+                  </svg>
+                </button>
+              </div>
+              <div class="ghint">
+                Semua agent membaca pesanmu di giliran berikutnya. URL yang kamu tempel otomatis
+                masuk daftar sumber.
+              </div>
+            </div>
           </div>
-          <div class="grid2">
-            <div>
-              <div class="lbl">Jumlah agent</div>
-              <select id="rapatAgents">
+        </section>
+      </main>
+
+      <!-- ══ NAV ══ -->
+      <nav aria-label="Navigasi utama">
+        <div class="side-head">
+          <button
+            class="iconbtn side-drawer"
+            id="btnDrawerSide"
+            title="Lebarkan atau ciutkan sidebar"
+            aria-label="Lebarkan atau ciutkan sidebar"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h16v2H4V7zm0 4h16v2H4v-2zm0 4h16v2H4v-2z" />
+            </svg>
+          </button>
+          <span class="side-brand">AI Pocket</span>
+        </div>
+        <div class="side-tabs">
+          <button class="on" data-tab="chat">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 9h12v2H6V9zm8 4H6v-2h8v2zm4-6H6V5h12v2z"
+              />
+            </svg>
+            <span>Chat</span>
+          </button>
+          <button data-tab="img">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"
+              />
+            </svg>
+            <span>Gambar</span>
+          </button>
+          <button data-tab="rapat">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"
+              />
+            </svg>
+            <span>Rapat</span>
+          </button>
+        </div>
+        <div class="side-sessions">
+          <button class="side-new" id="btnNewSessionSide" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M19 11h-6V5h-2v6H5v2h6v6h2v-6h6z" />
+            </svg>
+            <span>Chat Baru</span>
+          </button>
+          <div class="side-list" id="dlistSide"></div>
+          <button class="side-settings" type="button" data-open-settings>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M19.14 12.94a7.7 7.7 0 0 0 .05-.94 7.7 7.7 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.05.62-.05.94s.01.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.24 1.12-.56 1.62-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
+              />
+            </svg>
+            <span>Pengaturan</span>
+          </button>
+        </div>
+      </nav>
+    </div>
+
+    <!-- ══ ATUR RAPAT (05b) ══ -->
+    <div class="subpage" id="rapatSetupSheet">
+      <div class="sp-panel" role="dialog" aria-label="Atur rapat">
+        <div class="hd">
+          <button class="iconbtn" id="btnRapatSetupBack" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+            </svg>
+          </button>
+          <h2>Atur rapat</h2>
+          <div class="tb-side" aria-hidden="true"></div>
+        </div>
+        <div class="bd">
+          <div class="rapat-section-label">Debat</div>
+          <div class="card-list">
+            <div class="row-item">
+              <span class="ri-label">Jumlah agent</span>
+              <select id="rapatAgents" class="ri-select" aria-label="Jumlah agent">
                 <option value="2">2</option>
                 <option value="3" selected>3</option>
                 <option value="4">4</option>
                 <option value="5">5</option>
               </select>
             </div>
-            <div>
-              <div class="lbl">Putaran debat</div>
-              <select id="rapatRounds">
+            <div class="row-item">
+              <span class="ri-label">Putaran debat</span>
+              <select id="rapatRounds" class="ri-select" aria-label="Putaran debat">
                 <option value="1">1</option>
                 <option value="2" selected>2</option>
                 <option value="3">3</option>
               </select>
             </div>
           </div>
-          <div>
-            <div class="lbl">Juri (penyimpul keputusan)</div>
-            <select id="rapatJudge"></select>
-          </div>
-          <label class="switch">
-            <span class="stxt"
-              ><b>Cari sumber web (Tavily)</b
-              ><span
-                >Butuh Tavily API Key di Pengaturan → Rapat. Tanpa key, sumber manual saja.</span
-              ></span
-            >
-            <input type="checkbox" id="rapatWebSearch" checked />
-          </label>
-          <div id="rapatAgentBox"></div>
-          <button class="btn" id="btnRapatStart">Mulai Rapat</button>
-          <div class="hint">
-            Setiap agent memakai provider & model sendiri. Biaya = jumlah agent × putaran + 1
-            (juri).
-          </div>
-        </div>
-        <div class="pane" id="rapatRun" style="display: none">
-          <div class="rapathead">
-            <div class="rh-top">
-              <div class="rh-main">
-                <div class="lbl">Topik</div>
-                <div id="rapatRunTopic" class="rapatTopic"></div>
-                <div class="hint" id="rapatRunStatus"></div>
-              </div>
-              <button class="mini" id="btnRapatStop" style="display: none">Stop</button>
-              <button class="mini" id="btnRapatClose">Tutup</button>
-            </div>
-          </div>
-          <div id="rapatSteps" class="gchat" aria-live="polite"></div>
-          <div id="rapatSources"></div>
-          <div id="rapatOut"></div>
-          <div class="runcomposer">
-            <div class="crow">
-              <textarea id="rapatMsg" rows="1" placeholder="Tulis pesan…"></textarea>
-              <button class="send" id="btnRapatSend" aria-label="Kirim pesan" disabled>
-                <svg viewBox="0 0 24 24" aria-hidden="true">
-                  <path d="M2 21l21-9L2 3v7l15 2-15 2z" />
-                </svg>
-              </button>
-            </div>
-            <div class="ghint">
-              Semua agent membaca pesanmu di giliran berikutnya. URL yang kamu tempel otomatis masuk
-              daftar sumber.
-            </div>
-          </div>
-        </div>
-      </section>
-    </main>
 
-    <nav>
-      <button class="on" data-tab="chat">
-        <svg viewBox="0 0 24 24">
-          <path
-            d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 9h12v2H6V9zm8 5H6v-2h8v2zm4-6H6V6h12v2z"
-          />
-        </svg>
-        Chat AI
-      </button>
-      <button data-tab="img">
-        <svg viewBox="0 0 24 24">
-          <path
-            d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z"
-          />
-        </svg>
-        Bikin Gambar
-      </button>
-      <button data-tab="rapat">
-        <svg viewBox="0 0 24 24">
-          <path
-            d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5s-3 1.34-3 3 1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"
-          />
-        </svg>
-        Rapat
-      </button>
-    </nav>
+          <div class="rapat-section-label">Provider dan model</div>
+          <div class="card-list">
+            <div id="rapatAgentBox"></div>
+            <button class="row-item" type="button" id="btnRapatJudgeRow">
+              <span class="ri-label">Juri</span>
+              <span class="ri-value">
+                <span id="rapatJudgeLabel">Pilih model</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9.29 6.71 13.88 11.3 9.29 15.88 10.7 17.3 16.7 11.3 10.7 5.3z" />
+                </svg>
+              </span>
+            </button>
+          </div>
+          <select id="rapatJudge" class="sr-only" aria-hidden="true"></select>
+
+          <div class="rapat-section-label">Sumber</div>
+          <div class="card-list">
+            <label class="row-item">
+              <span class="stxt">
+                <span class="ri-label">Cari di web (Tavily)</span>
+                <span class="ri-sub">Butuh API Key di Pengaturan</span>
+              </span>
+              <input type="checkbox" id="rapatWebSearch" checked />
+            </label>
+            <button class="row-item rapat-manual-row" type="button" id="btnRapatManualRow">
+              <span class="ri-label">Sumber manual</span>
+              <span class="ri-value">
+                <span id="rapatManualSummary">Kosong</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9.29 6.71 13.88 11.3 9.29 15.88 10.7 17.3 16.7 11.3 10.7 5.3z" />
+                </svg>
+              </span>
+            </button>
+          </div>
+        </div>
+        <div class="ft"><button class="btn" id="btnRapatSetupDone">Selesai</button></div>
+      </div>
+    </div>
+
+    <!-- ══ SUMBER MANUAL ══ -->
+    <div class="subpage" id="rapatManualSheet">
+      <div class="sp-panel" role="dialog" aria-label="Sumber manual">
+        <div class="hd">
+          <button class="iconbtn" id="btnManualBack" aria-label="Kembali">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M15.41 7.41 14 6l-6 6 6 6 1.41-1.41L10.83 12z" />
+            </svg>
+          </button>
+          <h2>Sumber manual</h2>
+          <div class="tb-side" aria-hidden="true"></div>
+        </div>
+        <div class="bd">
+          <div class="hint" style="margin-top: 0">
+            Satu per baris: judul | URL | catatan, atau tempel teks catatan bebas.
+          </div>
+          <textarea
+            id="rapatManual"
+            rows="8"
+            placeholder="WHO | https://contoh.id/artikel | catatan singkat&#10;Atau tempel teks catatan bebas"
+          ></textarea>
+        </div>
+        <div class="ft"><button class="btn" id="btnManualDone">Selesai</button></div>
+      </div>
+    </div>
+
+    <!-- ══ PEMILIH PROVIDER / MODEL RAPAT ══ -->
+    <div class="acts" id="rapatPick">
+      <div class="aback" data-close="1"></div>
+      <div class="abox">
+        <div class="atitle" id="rapatPickTitle">Pilih provider</div>
+        <div id="rapatPickList"></div>
+        <button class="abtn cancel" data-close="1" type="button">Batal</button>
+      </div>
+    </div>
 
     <!-- ══ SETTINGS SHEET ══ -->
     <div class="sheet" id="sheet">
       <div class="mask" data-close="1"></div>
-      <div class="panel">
+      <div class="panel" role="dialog" aria-label="Pengaturan">
         <div class="hd">
+          <div class="tb-side" aria-hidden="true"></div>
           <h2>Pengaturan</h2>
           <button class="iconbtn" data-close="1" aria-label="Tutup">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
               />
@@ -331,224 +523,136 @@
           <div class="tpane on" data-setpane="umum">
             <div class="sec">
               <h3>Tampilan</h3>
-              <div class="seg" id="themeSeg" role="group" aria-label="Pilih tema">
-                <button type="button" data-theme-choice="auto">Auto</button>
-                <button type="button" data-theme-choice="dark">Gelap</button>
-                <button type="button" data-theme-choice="light">Terang</button>
+              <div class="sec-card">
+                <div class="seg" id="themeSeg" role="group" aria-label="Pilih tema">
+                  <span class="seg-ind" id="segInd" aria-hidden="true"></span>
+                  <button type="button" data-theme-choice="auto">Auto</button>
+                  <button type="button" data-theme-choice="dark">Gelap</button>
+                  <button type="button" data-theme-choice="light">Terang</button>
+                </div>
+                <div class="hint" id="themeHint">Auto mengikuti pengaturan gelap/terang HP.</div>
               </div>
-              <div class="hint" id="themeHint">Auto mengikuti pengaturan gelap/terang HP.</div>
-            </div>
-
-            <div class="sec">
-              <h3>Fitur</h3>
-              <label class="switch">
-                <span class="stxt"
-                  ><b>Bikin Gambar (Image Gen)</b
-                  ><span>Tampilkan tab Bikin Gambar di navigasi bawah</span></span
-                >
-                <input type="checkbox" id="setImgEnabled" />
-              </label>
-              <div class="hint" id="imgFlagHint">Tab Bikin Gambar sedang tersembunyi.</div>
             </div>
           </div>
 
           <div class="tpane" data-setpane="provider">
             <div class="sec">
               <h3>Provider</h3>
-              <div class="field">
-                <div class="lbl">Provider aktif</div>
-                <div class="provrow">
-                  <select id="setProv" aria-label="Pilih provider aktif"></select>
-                  <button
-                    class="iconbtn provbtn"
-                    id="btnProvAdd"
-                    title="Tambah provider"
-                    aria-label="Tambah provider"
-                  >
-                    +
-                  </button>
-                  <button
-                    class="iconbtn provbtn"
-                    id="btnProvDel"
-                    title="Hapus provider"
-                    aria-label="Hapus provider"
-                  >
-                    −
-                  </button>
+              <div class="sec-card">
+                <div class="field">
+                  <div class="lbl">Provider aktif</div>
+                  <div class="provrow">
+                    <select id="setProv" aria-label="Pilih provider aktif"></select>
+                    <button
+                      class="prov-btn"
+                      id="btnProvDel"
+                      title="Hapus provider"
+                      aria-label="Hapus provider"
+                    >
+                      −
+                    </button>
+                  </div>
+                  <div class="provbtns">
+                    <button class="provbtn" id="btnProvAdd" type="button">+ Tambah provider</button>
+                  </div>
+                  <div class="hint" id="provHint">1 provider tersimpan.</div>
                 </div>
-                <div class="hint" id="provHint">1 provider tersimpan.</div>
-              </div>
-              <div class="field">
-                <div class="lbl">Nama provider</div>
-                <input
-                  id="setProvName"
-                  type="text"
-                  placeholder="mis. OpenAI, OpenRouter, Server lokal"
-                  autocapitalize="off"
-                  autocorrect="off"
-                  spellcheck="false"
-                />
-              </div>
-              <div class="field">
-                <div class="lbl">Base URL</div>
-                <input
-                  id="setBase"
-                  type="url"
-                  inputmode="url"
-                  autocapitalize="off"
-                  autocorrect="off"
-                  spellcheck="false"
-                  placeholder="https://api.openai.com/v1"
-                />
-                <div class="hint" id="epPreview">Endpoint: —</div>
-                <div class="hint" id="proxyHint" style="display: none"></div>
-              </div>
-              <div class="field">
-                <div class="lbl">API Key</div>
-                <div class="pwrap">
+                <div class="field">
+                  <div class="lbl">Nama provider</div>
                   <input
-                    id="setKey"
-                    type="password"
-                    autocomplete="off"
+                    id="setProvName"
+                    type="text"
+                    placeholder="mis. OpenAI, OpenRouter, Server lokal"
                     autocapitalize="off"
+                    autocorrect="off"
                     spellcheck="false"
-                    placeholder="sk-…"
                   />
-                  <button id="btnEye" aria-label="Lihat API key">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                      <path
-                        d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"
-                      />
-                    </svg>
-                  </button>
                 </div>
-              </div>
-              <div class="hint">
-                Bisa tambah banyak provider; Base URL, API Key, dan daftar model disimpan terpisah
-                per provider di localStorage browser HP ini. Permintaan dikirim cuma ke Base URL
-                provider yang aktif.
+                <div class="field">
+                  <div class="lbl">Base URL</div>
+                  <input
+                    id="setBase"
+                    type="url"
+                    inputmode="url"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    spellcheck="false"
+                    placeholder="https://api.openai.com/v1"
+                  />
+                  <div class="hint" id="epPreview">Endpoint: —</div>
+                  <div class="hint" id="proxyHint" style="display: none"></div>
+                </div>
+                <div class="field">
+                  <div class="lbl">API Key</div>
+                  <div class="pwrap">
+                    <input
+                      id="setKey"
+                      type="password"
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      placeholder="sk-…"
+                    />
+                    <button id="btnEye" type="button" aria-label="Lihat API key">Lihat</button>
+                  </div>
+                </div>
+                <div class="hint">
+                  Bisa tambah banyak provider; Base URL, API Key, dan daftar model disimpan terpisah
+                  per provider di localStorage browser HP ini. Permintaan dikirim cuma ke Base URL
+                  provider yang aktif.
+                </div>
               </div>
             </div>
           </div>
 
           <div class="tpane" data-setpane="rapat">
             <div class="sec">
-              <h3>Rapat multi-agent</h3>
-              <label class="switch">
-                <span class="stxt"
-                  ><b>Tampilkan tab Rapat</b
-                  ><span>Debat beberapa AI lalu ambil keputusan akhir</span></span
-                >
-                <input type="checkbox" id="setRapatEnabled" />
-              </label>
-              <div class="hint" id="rapatFlagHint">Tab Rapat sedang tersembunyi.</div>
-            </div>
-            <div class="sec">
               <h3>Sumber web (opsional)</h3>
-              <div class="field">
-                <div class="lbl">Tavily API Key (opsional)</div>
-                <div class="pwrap">
-                  <input
-                    id="setTavily"
-                    type="password"
-                    autocomplete="off"
-                    autocapitalize="off"
-                    spellcheck="false"
-                    placeholder="tvly-… (opsional)"
-                  />
-                  <button id="btnTavilyEye" aria-label="Lihat Tavily key">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
-                      <path
-                        d="M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"
-                      />
-                    </svg>
-                  </button>
-                </div>
-                <div class="hint">
-                  Rahasia [S1], [S2], dst. Tanpa Tavily, rapat pakai pencarian web bawaan server
-                  (SearXNG + fallback Wikipedia) yang disaring relevansi dan kredibilitasnya. Kalau
-                  pencarian gagal atau hasilnya kosong, rapat tetap jalan dengan sumber manual.
+              <div class="sec-card">
+                <div class="field">
+                  <div class="lbl">Tavily API Key (opsional)</div>
+                  <div class="pwrap">
+                    <input
+                      id="setTavily"
+                      type="password"
+                      autocomplete="off"
+                      autocapitalize="off"
+                      spellcheck="false"
+                      placeholder="tvly-… (opsional)"
+                    />
+                    <button id="btnTavilyEye" type="button" aria-label="Lihat Tavily key">
+                      Lihat
+                    </button>
+                  </div>
+                  <div class="hint">
+                    Rahasia [S1], [S2], dst. Tanpa Tavily, rapat pakai pencarian web bawaan server
+                    (SearXNG + fallback Wikipedia) yang disaring relevansi dan kredibilitasnya.
+                    Kalau pencarian gagal atau hasilnya kosong, rapat tetap jalan dengan sumber
+                    manual.
+                  </div>
                 </div>
               </div>
             </div>
             <div class="sec">
               <h3>Default rapat</h3>
-              <div class="grid2">
-                <div>
-                  <div class="lbl">Jumlah agent</div>
-                  <select id="setRapatAgents">
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                    <option value="5">5</option>
-                  </select>
-                </div>
-                <div>
-                  <div class="lbl">Putaran debat</div>
-                  <select id="setRapatRounds">
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="tpane" data-setpane="umum">
-            <div class="sec">
-              <h3>System Prompt</h3>
-              <textarea
-                id="setSys"
-                rows="4"
-                placeholder="Misal: Kamu asisten yang ramah dan menjawab singkat."
-              ></textarea>
-            </div>
-          </div>
-
-          <div class="tpane" data-setpane="provider">
-            <div class="sec">
-              <h3>Model Chat</h3>
-              <div class="addrow">
-                <input
-                  id="newChatModel"
-                  placeholder="nama model, mis. gpt-4o-mini"
-                  autocapitalize="off"
-                  autocorrect="off"
-                  spellcheck="false"
-                />
-                <button id="addChatModel" aria-label="Tambah model chat">+</button>
-              </div>
-              <div class="chips" id="chatModelList"></div>
-            </div>
-
-            <div id="imgSettings">
-              <div class="sec">
-                <h3>Model Gambar</h3>
-                <div class="addrow">
-                  <input
-                    id="newImgModel"
-                    placeholder="nama model, mis. dall-e-3"
-                    autocapitalize="off"
-                    autocorrect="off"
-                    spellcheck="false"
-                  />
-                  <button id="addImgModel" aria-label="Tambah model gambar">+</button>
-                </div>
-                <div class="chips" id="imgModelList"></div>
-                <div class="field" style="margin-top: 14px">
-                  <div class="lbl">Cara kirim gambar referensi (edit gambar)</div>
-                  <select id="setImgMode">
-                    <option value="auto">
-                      Otomatis — coba /images/generations lalu /images/edits
-                    </option>
-                    <option value="gen">Selalu /images/generations + field "image"</option>
-                    <option value="edit">Selalu /images/edits (multipart)</option>
-                  </select>
-                  <div class="hint">
-                    Server OpenAI-compatible beda-beda: ada yang menerima gambar di body JSON
-                    <code>generations</code>, ada yang lewat endpoint <code>edits</code> multipart.
-                    Mode Otomatis mencoba keduanya.
+              <div class="sec-card">
+                <div class="grid2">
+                  <div>
+                    <div class="lbl">Jumlah agent</div>
+                    <select id="setRapatAgents">
+                      <option value="2">2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                      <option value="5">5</option>
+                    </select>
+                  </div>
+                  <div>
+                    <div class="lbl">Putaran debat</div>
+                    <select id="setRapatRounds">
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                      <option value="3">3</option>
+                    </select>
                   </div>
                 </div>
               </div>
@@ -558,15 +662,90 @@
           <div class="tpane" data-setpane="log">
             <div class="sec">
               <h3>Log debug</h3>
-              <div class="hint" style="margin-top: 0">
-                Catatan aktivitas &amp; error aplikasi (API Key disamarkan). Dipakai buat lapor bug
-                — nggak ngaruh ke tampilan chat.
+              <div class="sec-card">
+                <div class="hint" style="margin-top: 0">
+                  Catatan aktivitas &amp; error aplikasi (API Key disamarkan). Dipakai buat lapor
+                  bug — nggak ngaruh ke tampilan chat.
+                </div>
+                <div class="btnrow">
+                  <button class="btn ghost" id="btnLogCopy">Salin log</button>
+                  <button class="btn ghost" id="btnLogClear">Hapus log</button>
+                </div>
+                <pre class="logbox" id="logView">(belum ada log)</pre>
               </div>
-              <div class="btnrow">
-                <button class="btn ghost" id="btnLogCopy">Salin log</button>
-                <button class="btn ghost" id="btnLogClear">Hapus log</button>
+            </div>
+          </div>
+
+          <div class="tpane on" data-setpane="umum">
+            <div class="sec">
+              <h3>System Prompt</h3>
+              <div class="sec-card">
+                <textarea
+                  id="setSys"
+                  rows="4"
+                  placeholder="Misal: Kamu asisten yang ramah dan menjawab singkat."
+                ></textarea>
               </div>
-              <pre class="logbox" id="logView">(belum ada log)</pre>
+            </div>
+          </div>
+
+          <div class="tpane" data-setpane="provider">
+            <div class="sec">
+              <h3>Model Chat</h3>
+              <div class="sec-card">
+                <div class="addrow">
+                  <input
+                    id="newChatModel"
+                    placeholder="nama model, mis. gpt-4o-mini"
+                    autocapitalize="off"
+                    autocorrect="off"
+                    spellcheck="false"
+                  />
+                  <button id="addChatModel" aria-label="Tambah model chat" type="button">+</button>
+                </div>
+                <div class="chips" id="chatModelList"></div>
+              </div>
+            </div>
+
+            <div id="imgSettings">
+              <div class="sec">
+                <h3>Model Gambar</h3>
+                <div class="sec-card">
+                  <div class="addrow">
+                    <input
+                      id="newImgModel"
+                      placeholder="nama model, mis. dall-e-3"
+                      autocapitalize="off"
+                      autocorrect="off"
+                      spellcheck="false"
+                    />
+                    <button id="addImgModel" aria-label="Tambah model gambar" type="button">
+                      +
+                    </button>
+                  </div>
+                  <div class="chips" id="imgModelList"></div>
+                  <div class="field" style="margin-top: 14px">
+                    <div class="lbl">Cara kirim gambar referensi (edit gambar)</div>
+                    <select id="setImgMode">
+                      <option value="auto">
+                        Otomatis — coba /images/generations lalu /images/edits
+                      </option>
+                      <option value="gen">Selalu /images/generations + field "image"</option>
+                      <option value="edit">Selalu /images/edits (multipart)</option>
+                    </select>
+                    <div class="hint">
+                      Format dikirim ke server sebagai <code>output_format</code> (mis.
+                      gpt-image-1). Kalau server menolak, pilih Otomatis di tab Bikin Gambar. Saat
+                      Download, gambar tetap dikonversi ke format yang dipilih.
+                    </div>
+                    <div class="hint">
+                      Server OpenAI-compatible beda-beda: ada yang menerima gambar di body JSON
+                      <code>generations</code>, ada yang lewat endpoint
+                      <code>edits</code> multipart. Mode Otomatis mencoba keduanya.
+                    </div>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -576,31 +755,68 @@
       </div>
     </div>
 
-    <!-- ══ DRAWER SESI (kiri, gaya DeepSeek/ChatGPT) ══ -->
+    <!-- ══ DRAWER SESI (kiri) ══ -->
     <div class="drawer" id="drawer">
       <div class="dback" data-close="1"></div>
-      <aside class="dpanel" role="dialog" aria-label="Daftar sesi">
+      <aside class="dpanel" role="dialog" aria-label="Menu dan daftar sesi">
         <div class="dhead">
-          <h2>Sesi</h2>
+          <h2>AI Pocket</h2>
           <button class="iconbtn" data-close="1" aria-label="Tutup">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
               />
             </svg>
           </button>
         </div>
+        <div class="dtabs" aria-label="Navigasi utama">
+          <button class="on" type="button" data-drawer-tab="chat">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M20 2H4a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zM6 9h12v2H6V9zm8 4H6v-2h8v2zm4-6H6V5h12v2z"
+              />
+            </svg>
+            <span>Chat</span>
+          </button>
+          <button type="button" data-drawer-tab="img">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5l3.5-4.5z"
+              />
+            </svg>
+            <span>Gambar</span>
+          </button>
+          <button type="button" data-drawer-tab="rapat">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"
+              />
+            </svg>
+            <span>Rapat</span>
+          </button>
+        </div>
         <div class="dnew">
-          <button class="btn" id="btnNewSession">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+          <button class="btn" id="btnNewSession" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
               <path d="M19 11h-6V5h-2v6H5v2h6v6h2v-6h6z" />
             </svg>
             Chat Baru
           </button>
         </div>
         <div class="dlist" id="dlist"></div>
-        <div class="dfoot">
-          Semua sesi tersimpan di browser HP ini. Ketuk ⋯ untuk ganti nama / hapus.
+        <div class="dfoot-wrap">
+          <button class="dfoot-link" id="btnSettings" type="button" data-open-settings>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M19.14 12.94a7.7 7.7 0 0 0 .05-.94 7.7 7.7 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.05.62-.05.94s.01.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.24 1.12-.56 1.62-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
+              />
+            </svg>
+            <span class="grow">Pengaturan</span>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9.29 6.71 13.88 11.3 9.29 15.88 10.7 17.3 16.7 11.3 10.7 5.3z" />
+            </svg>
+          </button>
+          <div class="dfoot">Sesi tersimpan di browser HP ini.</div>
         </div>
       </aside>
     </div>
@@ -612,7 +828,7 @@
         <div class="dhead">
           <h2>Rapat</h2>
           <button class="iconbtn" data-close="1" aria-label="Tutup">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
               <path
                 d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"
               />
@@ -620,16 +836,27 @@
           </button>
         </div>
         <div class="dnew">
-          <button class="btn" id="btnRapatNewSession">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+          <button class="btn" id="btnRapatNewSession" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
               <path d="M19 11h-6V5h-2v6H5v2h6v6h2v-6h6z" />
             </svg>
             Rapat Baru
           </button>
         </div>
         <div class="dlist" id="rapatDlist"></div>
-        <div class="dfoot">
-          Semua rapat tersimpan di browser HP ini (maks. 20). Ketuk ⋯ untuk ganti nama / hapus.
+        <div class="dfoot-wrap">
+          <button class="dfoot-link" type="button" data-open-settings>
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M19.14 12.94a7.7 7.7 0 0 0 .05-.94 7.7 7.7 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.62-.94l-.36-2.54a.5.5 0 0 0-.5-.42h-3.84a.5.5 0 0 0-.5.42l-.36 2.54c-.58.24-1.12.56-1.62.94l-2.39-.96a.5.5 0 0 0-.6.22L2.71 8.84a.5.5 0 0 0 .12.64l2.03 1.58c-.04.31-.05.62-.05.94s.01.63.05.94l-2.03 1.58a.5.5 0 0 0-.12.64l1.92 3.32c.13.22.39.31.6.22l2.39-.96c.5.38 1.04.7 1.62.94l.36 2.54c.04.24.25.42.5.42h3.84c.25 0 .46-.18.5-.42l.36-2.54c.58-.24 1.12-.56 1.62-.94l2.39.96c.22.09.47 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"
+              />
+            </svg>
+            <span class="grow">Pengaturan</span>
+            <svg class="chev" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M9.29 6.71 13.88 11.3 9.29 15.88 10.7 17.3 16.7 11.3 10.7 5.3z" />
+            </svg>
+          </button>
+          <div class="dfoot">Semua rapat tersimpan di browser HP ini (maks. 20).</div>
         </div>
       </aside>
     </div>
@@ -660,6 +887,7 @@
 
     <script defer src="assets/js/config.js"></script>
     <script defer src="assets/js/dom.js"></script>
+    <script defer src="assets/js/greetings.js"></script>
     <script defer src="assets/js/log.js"></script>
     <script defer src="assets/js/math.js"></script>
     <script defer src="assets/js/markdown.js"></script>
@@ -670,6 +898,7 @@
     <script defer src="assets/js/composer.js"></script>
     <script defer src="assets/js/image.js"></script>
     <script defer src="assets/js/rapat.js"></script>
+    <script defer src="assets/js/picker.js"></script>
     <script defer src="assets/js/main.js"></script>
   </body>
 </html>

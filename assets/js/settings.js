@@ -123,6 +123,11 @@ function renderThemeSeg() {
     b.classList.toggle("on", on);
     b.setAttribute("aria-pressed", on ? "true" : "false");
   });
+  const ind = $("#segInd");
+  if (ind) {
+    const i = Math.max(0, THEME_VALUES.indexOf(cur));
+    ind.style.transform = "translateX(" + i * 100 + "%)";
+  }
   const actual = resolveTheme(cur);
   $("#themeHint").textContent =
     cur === "auto"
@@ -165,10 +170,6 @@ document
 
 function renderRapatSettings() {
   const r = cfg.rapat;
-  $("#setRapatEnabled").checked = cfg.rapatEnabled;
-  $("#rapatFlagHint").textContent = cfg.rapatEnabled
-    ? "Tab Rapat aktif di navigasi bawah."
-    : "Tab Rapat sedang tersembunyi.";
   $("#setTavily").value = r.tavilyKey || "";
   $("#setTavily").type = "password";
   fillSelect($("#setRapatAgents"), ["2", "3", "4", "5"], String(r.agentCount));
@@ -180,11 +181,6 @@ function openSettings() {
   renderThemeSeg();
   $("#setSys").value = cfg.system;
   $("#setImgMode").value = cfg.imgEditMode;
-  $("#setImgEnabled").checked = cfg.imgEnabled;
-  $("#imgSettings").style.display = cfg.imgEnabled ? "" : "none";
-  $("#imgFlagHint").textContent = cfg.imgEnabled
-    ? "Tab Bikin Gambar aktif di navigasi bawah."
-    : "Tab Bikin Gambar sedang tersembunyi.";
   fillProviderForm();
   applyCfgToImgOpts();
   renderRapatSettings();
@@ -205,7 +201,6 @@ function closeSettings(discard) {
   sheet.classList.remove("on");
 }
 
-$("#btnSettings").addEventListener("click", openSettings);
 document.addEventListener("click", (e) => {
   const c = e.target.closest && e.target.closest("[data-close]");
   if (!c) return;
@@ -213,6 +208,12 @@ document.addEventListener("click", (e) => {
   if (!box) return;
   if (box === sheet) closeSettings(true);
   else box.classList.remove("on");
+});
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest && e.target.closest("[data-open-settings]");
+  if (!btn) return;
+  document.querySelectorAll(".drawer.on, .acts.on").forEach((n) => n.classList.remove("on"));
+  openSettings();
 });
 $("#setBase").addEventListener("input", updateEndpointPreview);
 
@@ -250,38 +251,6 @@ $("#btnProvDel").addEventListener("click", () => {
   cfg.curProvider = cfg.providers[0].id;
   fillProviderForm();
   toast("Provider dihapus — tekan Simpan untuk menerapkan.", "ok");
-});
-
-/* Toggle Bikin Gambar: langsung berlaku & tersimpan saat digeser
-   (tidak menunggu tombol Simpan — biar tidak "kelihatan aktif tapi hilang"). */
-function setImgFeature(on, silent) {
-  cfg.imgEnabled = on === true;
-  saveCfg();
-  $("#setImgEnabled").checked = cfg.imgEnabled;
-  $("#imgSettings").style.display = cfg.imgEnabled ? "" : "none";
-  $("#imgFlagHint").textContent = cfg.imgEnabled
-    ? "Tab Bikin Gambar aktif di navigasi bawah."
-    : "Tab Bikin Gambar sedang tersembunyi.";
-  applyFeatureFlags();
-  if (!silent) {
-    log("cfg", "Fitur gambar: " + (cfg.imgEnabled ? "aktif" : "mati"));
-    toast(
-      cfg.imgEnabled
-        ? "Bikin Gambar aktif — tutup Pengaturan, tabnya ada di navigasi bawah."
-        : "Bikin Gambar dimatikan.",
-      "ok"
-    );
-  }
-}
-$("#setImgEnabled").addEventListener("change", () => setImgFeature($("#setImgEnabled").checked));
-
-$("#setRapatEnabled").addEventListener("change", () => {
-  cfg.rapatEnabled = $("#setRapatEnabled").checked === true;
-  saveCfg();
-  renderRapatSettings();
-  applyFeatureFlags();
-  log("cfg", "Fitur rapat: " + (cfg.rapatEnabled ? "aktif" : "mati"));
-  toast(cfg.rapatEnabled ? "Tab Rapat aktif." : "Tab Rapat disembunyikan.", "ok");
 });
 
 $("#btnTavilyEye").addEventListener("click", () => {
@@ -353,13 +322,11 @@ $("#btnSave").addEventListener("click", () => {
 
   cfg.system = $("#setSys").value;
   cfg.imgEditMode = $("#setImgMode").value || "auto";
-  cfg.imgEnabled = $("#setImgEnabled").checked === true;
   cfg.rapat.agentCount = Number($("#setRapatAgents").value) || 3;
   cfg.rapat.rounds = Number($("#setRapatRounds").value) || 2;
   cfg.rapat.tavilyKey = $("#setTavily").value.trim();
   saveCfg();
   refreshModelSelects();
-  applyFeatureFlags();
   if (typeof refreshRapatSetup === "function") refreshRapatSetup();
   if (typeof renderDemoNotices === "function") renderDemoNotices();
   provBackup = null;
@@ -376,9 +343,7 @@ $("#btnSave").addEventListener("click", () => {
       " · key " +
       (p.apiKey ? "✓" : "–") +
       " · model=" +
-      p.curChat +
-      " · gambar " +
-      (cfg.imgEnabled ? "on" : "off")
+      p.curChat
   );
   toast("Pengaturan tersimpan.", "ok");
 });
