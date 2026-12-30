@@ -94,7 +94,7 @@ test("chat: kirim pesan → panggil /chat/completions dengan Bearer key, render 
 test("sesi: baru, ganti nama, pindah, hapus", async () => {
   const { $, click, setVal, sleep, w, d } = app;
   click("#btnDrawer");
-  click("#btnNewSession");
+  click("#btnNewChat");
   await sleep(20);
   assert.equal(w.eval("sessions.length"), 2);
 

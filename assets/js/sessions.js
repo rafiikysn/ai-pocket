@@ -178,9 +178,7 @@ function handleDrawerBtn() {
 $("#btnDrawer").addEventListener("click", handleDrawerBtn);
 const btnDrawerSide = $("#btnDrawerSide");
 if (btnDrawerSide) btnDrawerSide.addEventListener("click", handleDrawerBtn);
-$("#btnNewSession").addEventListener("click", newChatSession);
-const btnNewSessionSide = $("#btnNewSessionSide");
-if (btnNewSessionSide) btnNewSessionSide.addEventListener("click", newChatSession);
+$("#btnNewChat").addEventListener("click", newChatSession);
 $("#actRename").addEventListener("click", () => {
   const id = menuSessId;
   const s = sessions.find((x) => x.id === id);

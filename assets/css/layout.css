@@ -66,9 +66,11 @@
   justify-content: flex-end;
   flex: 0 0 auto;
 }
+.tb-chat-new,
 .tb-rapat-new {
   display: none;
 }
+body[data-tab="chat"] .tb-chat-new,
 body[data-tab="rapat"] .tb-rapat-new {
   display: grid;
 }

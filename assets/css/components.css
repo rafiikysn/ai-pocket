@@ -2041,30 +2041,6 @@
     gap: 8px;
     margin-top: 10px;
   }
-  .side-new {
-    flex: 0 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    min-height: 44px;
-    padding: 10px 12px;
-    border-radius: 12px;
-    background: var(--card-hover);
-    color: var(--txt);
-    font-size: 14px;
-    font-weight: 600;
-    text-align: left;
-  }
-  .side-new:hover {
-    background: var(--surface-active);
-  }
-  .side-new svg {
-    flex: 0 0 auto;
-    width: 18px;
-    height: 18px;
-    fill: var(--acc);
-  }
   .side-list {
     flex: 1;
     min-height: 0;
