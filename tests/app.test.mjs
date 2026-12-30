@@ -89,6 +89,13 @@ test("chat: kirim pesan → panggil /chat/completions dengan Bearer key, render 
   assert.equal(bubbles.length, 2);
   assert.ok(d.querySelector("#msgs .row.a .bubble strong"));
   assert.match(d.querySelector("#msgs .row.a .bubble").textContent, /tebal/);
+  const actions = d.querySelectorAll("#msgs .row.a .msg-actions");
+  assert.equal(actions.length, 1);
+  assert.equal(actions[0].querySelectorAll(".copybtn").length, 1);
+  assert.equal(actions[0].querySelectorAll(".retrybtn").length, 1);
+  assert.equal(d.querySelectorAll("#msgs .row.a .bubble .copybtn").length, 0);
+  assert.ok(actions[0].querySelector(".copybtn svg"));
+  assert.ok(actions[0].querySelector(".retrybtn svg"));
 });
 
 test("sesi: baru, ganti nama, pindah, hapus", async () => {

@@ -281,20 +281,18 @@
 .msg-actions {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-top: 6px;
-  margin-left: 0;
+  gap: 2px;
+  margin-top: 2px;
+  margin-left: -10px;
 }
 .copybtn,
 .retrybtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
-  padding: 6px 4px;
-  border-radius: 10px;
-  font-size: 13px;
-  font-weight: 400;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
   color: var(--mut);
   background: transparent;
 }
@@ -303,10 +301,17 @@
   color: var(--txt);
   background: var(--surface);
 }
+.copybtn:active,
+.retrybtn:active {
+  background: var(--surface-active);
+}
+.copybtn.copied {
+  color: var(--acc);
+}
 .copybtn svg,
 .retrybtn svg {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
   fill: currentColor;
 }
 .dots {

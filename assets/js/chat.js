@@ -219,31 +219,6 @@ function addMessageEl(role, content, opts) {
     bubble.appendChild(d);
   } else if (role === "assistant") {
     bubble.innerHTML = renderMD(content);
-    const cp = el("button", "copybtn", "Copy");
-    cp.addEventListener("click", async () => {
-      const raw = content;
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          await navigator.clipboard.writeText(raw);
-        } else {
-          const ta = el("textarea");
-          ta.value = raw;
-          ta.style.position = "fixed";
-          ta.style.opacity = "0";
-          document.body.appendChild(ta);
-          ta.select();
-          document.execCommand("copy");
-          ta.remove();
-        }
-        cp.textContent = "Tersalin ✓";
-        setTimeout(() => {
-          cp.textContent = "Copy";
-        }, 1500);
-      } catch {
-        toast("Gagal menyalin ke clipboard.");
-      }
-    });
-    bubble.appendChild(cp);
   } else {
     if (content) bubble.textContent = content;
     (opts.atts || []).forEach((a) => {
@@ -261,9 +236,16 @@ function addMessageEl(role, content, opts) {
   row.appendChild(bubble);
   if (role === "assistant" && !opts.loading) {
     const acts = el("div", "msg-actions");
+    const copyIcon =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12V1zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11v14z"/></svg>';
+    const checkIcon =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>';
     const cp = el("button", "copybtn");
     cp.type = "button";
-    cp.innerHTML = "<span>Salin</span>";
+    cp.title = "Salin";
+    cp.setAttribute("aria-label", "Salin");
+    cp.innerHTML = copyIcon;
+    let cpTimer = null;
     cp.addEventListener("click", async () => {
       const raw = content;
       try {
@@ -279,9 +261,16 @@ function addMessageEl(role, content, opts) {
           document.execCommand("copy");
           ta.remove();
         }
-        cp.querySelector("span").textContent = "Tersalin";
-        setTimeout(() => {
-          cp.querySelector("span").textContent = "Salin";
+        cp.classList.add("copied");
+        cp.innerHTML = checkIcon;
+        cp.title = "Tersalin";
+        cp.setAttribute("aria-label", "Tersalin");
+        clearTimeout(cpTimer);
+        cpTimer = setTimeout(() => {
+          cp.classList.remove("copied");
+          cp.innerHTML = copyIcon;
+          cp.title = "Salin";
+          cp.setAttribute("aria-label", "Salin");
         }, 1500);
       } catch {
         toast("Gagal menyalin ke clipboard.");
@@ -291,7 +280,10 @@ function addMessageEl(role, content, opts) {
     if (opts.canRetry) {
       const rt = el("button", "retrybtn");
       rt.type = "button";
-      rt.innerHTML = "<span>Ulangi</span>";
+      rt.title = "Ulangi";
+      rt.setAttribute("aria-label", "Ulangi");
+      rt.innerHTML =
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17.65 6.35A7.95 7.95 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>';
       rt.addEventListener("click", () => {
         if (typeof retryLastAssistant === "function") retryLastAssistant();
       });
