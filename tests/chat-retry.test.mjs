@@ -128,6 +128,56 @@ test("chat: model mencoba tool_calls → retry dengan instruksi tanpa tool, lalu
   app.w.close();
 });
 
+test("chat: retry tool_calls mempertahankan System Prompt custom", async () => {
+  let calls = 0;
+  const bodies = [];
+  const app = await setup(async (_url, init) => {
+    calls++;
+    bodies.push(JSON.parse(init.body));
+    if (calls === 1) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{ id: "t1", type: "function", function: { name: "shell" } }],
+              },
+              finish_reason: "tool_calls",
+            },
+          ],
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { role: "assistant", content: "Jawaban dengan persona" } }],
+      }),
+    };
+  });
+
+  app.click("#btnSettings");
+  app.setVal("#setSys", "Kamu guru yang ringkas.");
+  app.click("#btnSave");
+  await app.sleep(20);
+
+  app.setVal("#chatInput", "cari berita");
+  app.click("#btnSend");
+  await app.sleep(750);
+  assert.equal(calls, 2);
+  const systems = bodies[1].messages.filter((m) => m.role === "system");
+  assert.equal(systems.length, 1);
+  assert.match(systems[0].content, /^Kamu guru yang ringkas\./);
+  assert.match(systems[0].content, /tidak punya tool/i);
+  assert.equal(app.w.eval("curSession().messages.at(-1).content"), "Jawaban dengan persona");
+  app.w.close();
+});
+
 test("chat: tool_calls terus-menerus error menyebut tool dan input dikembalikan", async () => {
   let calls = 0;
   const app = await setup(async () => {

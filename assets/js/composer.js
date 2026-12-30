@@ -29,6 +29,14 @@ function chatMessagesNoTools(messages) {
   return next;
 }
 
+function chatToolCalled(choice) {
+  const msg = choice && choice.message;
+  return (
+    (msg && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) ||
+    (choice && (choice.finish_reason === "tool_calls" || choice.finish_reason === "function_call"))
+  );
+}
+
 async function sendChat() {
   const sess = curSession();
   const sid = sess.id;
@@ -118,11 +126,7 @@ async function sendChat() {
       if (em) throw new Error(em);
       const finish =
         choice && choice.finish_reason ? " (finish_reason: " + choice.finish_reason + ")" : "";
-      const msg = choice && choice.message;
-      const toolCalled =
-        (msg && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) ||
-        (choice &&
-          (choice.finish_reason === "tool_calls" || choice.finish_reason === "function_call"));
+      const toolCalled = chatToolCalled(choice);
       if (attempt === 0) {
         if (toolCalled) {
           retryMessages = chatMessagesNoTools(messages);

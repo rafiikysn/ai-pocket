@@ -731,21 +731,6 @@ function rapatFetchError(err, url) {
   return raw;
 }
 
-function rapatMessageText(msg) {
-  if (!msg) return "";
-  if (typeof msg.content === "string") return msg.content.trim();
-  if (Array.isArray(msg.content)) {
-    return msg.content
-      .map((part) => {
-        if (typeof part === "string") return part;
-        return part && typeof part.text === "string" ? part.text : "";
-      })
-      .join("")
-      .trim();
-  }
-  return "";
-}
-
 function rapatDelay(ms, signal) {
   return new Promise((resolve) => {
     let timer = 0;
@@ -794,15 +779,11 @@ async function callRapatModel(prov, model, messages, signal) {
       throw new Error("Balasan server bukan JSON");
     }
     const choice = j && j.choices && j.choices[0];
-    const content = rapatMessageText(choice && choice.message);
+    const content = chatMessageText(choice && choice.message);
     if (content) return content;
     const finish =
       choice && choice.finish_reason ? " (finish_reason: " + choice.finish_reason + ")" : "";
-    const msg = choice && choice.message;
-    const toolCalled =
-      (msg && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) ||
-      (choice &&
-        (choice.finish_reason === "tool_calls" || choice.finish_reason === "function_call"));
+    const toolCalled = chatToolCalled(choice);
     if (attempt === 0) {
       if (toolCalled) {
         retryMessages = chatMessagesNoTools(messages);
