@@ -82,10 +82,11 @@ All scripts are _classic scripts_ sharing a single global scope. **The order of 
 │       ├── navigation.js   # tabs and feature flags
 │       ├── settings.js     # settings panel
 │       ├── chat.js         # message bubbles and attachments
-│       ├── sessions.js     # session drawer
+│       ├── sessions.js     # session drawer + desktop sidebar
 │       ├── composer.js     # send chat messages
 │       ├── image.js        # image generation, validation, conversion
 │       ├── rapat.js        # multi-agent meetings and citations
+│       ├── picker.js       # modern select picker: bottom sheet / popover
 │       └── main.js         # initialization
 ├── tests/                  # node:test + jsdom
 └── dev-server.py           # static server, auto-reload, proxy
