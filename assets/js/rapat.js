@@ -54,6 +54,7 @@ function saveRapatAgent(i, patch) {
   Object.assign(arr[i], patch);
   saveCfg();
   if (typeof renderDemoNotices === "function") renderDemoNotices();
+  refreshRapatSummary();
 }
 
 function fillRapatModelSelect(sel, prov, model) {
@@ -68,6 +69,10 @@ function fillRapatModelSelect(sel, prov, model) {
   return pick;
 }
 
+function chevronSvg() {
+  return '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.29 6.71 13.88 11.3 9.29 15.88 10.7 17.3 16.7 11.3 10.7 5.3z"/></svg>';
+}
+
 function renderRapatAgentBox() {
   const box = rp$("rapatAgentBox");
   if (!box) return;
@@ -75,41 +80,54 @@ function renderRapatAgentBox() {
   box.innerHTML = "";
   for (let i = 0; i < n; i++) {
     const a = rapatAgentCfg(i);
-    const prov = rapatFindProvider(a.providerId) || cfg.providers[0];
-    const row = el("div", "agentrow");
-    const head = el("div", "agenthead");
-    head.appendChild(el("span", "agentname", rapatAgentName(i)));
-    head.appendChild(el("span", "hint", "provider & model"));
-    row.appendChild(head);
-
-    const g = el("div", "grid2");
-    const provSel = el("select");
-    provSel.setAttribute("aria-label", "Provider " + rapatAgentName(i));
-    cfg.providers.forEach((p) => {
-      const o = el("option", null, p.name + (p.apiKey ? "" : " · key kosong"));
-      o.value = p.id;
-      provSel.appendChild(o);
-    });
-    provSel.value = prov.id;
-
-    const modelSel = el("select");
-    modelSel.setAttribute("aria-label", "Model " + rapatAgentName(i));
-    fillRapatModelSelect(modelSel, prov, a.model);
-
-    provSel.addEventListener("change", () => {
-      const np = rapatFindProvider(provSel.value) || cfg.providers[0];
-      const nm = fillRapatModelSelect(modelSel, np, np.curChat);
-      saveRapatAgent(i, { providerId: np.id, model: nm });
-    });
-    modelSel.addEventListener("change", () => {
-      saveRapatAgent(i, { providerId: provSel.value, model: modelSel.value });
-    });
-
-    g.appendChild(provSel);
-    g.appendChild(modelSel);
-    row.appendChild(g);
+    const row = el("button", "agentrow");
+    row.type = "button";
+    row.dataset.agent = String(i);
+    row.appendChild(el("span", "agent-label", rapatAgentName(i)));
+    const pick = el("span", "agent-pick" + (a.model ? "" : " is-empty"));
+    pick.innerHTML =
+      '<span class="agent-model-txt">' + esc(a.model || "Pilih model") + "</span>" + chevronSvg();
+    row.appendChild(pick);
+    row.addEventListener("click", () => openRapatPicker("agent", i));
     box.appendChild(row);
   }
+  refreshRapatSummary();
+}
+
+function refreshRapatSummary() {
+  const n = Math.min(5, Math.max(2, Number((rp$("rapatAgents") || {}).value) || 3));
+  const rounds = Math.min(3, Math.max(1, Number((rp$("rapatRounds") || {}).value) || 2));
+  const sum = rp$("rapatSummary");
+  if (sum) sum.textContent = n + " agent · " + rounds + " putaran";
+  const cost = rp$("rapatCost");
+  if (cost) cost.textContent = "Biaya = " + n + " agent × " + rounds + " putaran + 1 juri";
+  const manual = rp$("rapatManual");
+  const ms = rp$("rapatManualSummary");
+  if (manual && ms) {
+    const count = parseManualSources(manual.value).length;
+    ms.textContent = count ? count + " sumber" : "Kosong";
+  }
+}
+
+function refreshRapatJudgeLabel() {
+  const label = rp$("rapatJudgeLabel");
+  if (!label) return;
+  const prov = rapatFindProvider(cfg.rapat.judgeProviderId);
+  const model = cfg.rapat.judgeModel || "";
+  label.textContent = model || "Pilih model";
+  label.parentElement && label.parentElement.classList.toggle("is-empty", !model);
+}
+
+function setRapatJudge(providerId, model) {
+  const prov = rapatFindProvider(providerId);
+  if (!prov) return;
+  const pick = prov.chatModels.includes(model) ? model : prov.curChat;
+  cfg.rapat.judgeProviderId = prov.id;
+  cfg.rapat.judgeModel = pick;
+  saveCfg();
+  renderRapatJudge();
+  if (typeof renderDemoNotices === "function") renderDemoNotices();
+  refreshRapatJudgeLabel();
 }
 
 function renderRapatJudge() {
@@ -137,6 +155,79 @@ function renderRapatJudge() {
     cfg.rapat.judgeProviderId = pick[0];
     cfg.rapat.judgeModel = pick[1];
   }
+  refreshRapatJudgeLabel();
+}
+
+/* ── Pemilih provider → model untuk agent / juri ─────────── */
+let rapatPick = null;
+function closeRapatPicker() {
+  const box = rp$("rapatPick");
+  if (box) box.classList.remove("on");
+  rapatPick = null;
+}
+function openRapatPicker(kind, idx) {
+  rapatPick = { kind: kind, idx: idx, stage: "provider", providerId: "" };
+  if (kind === "judge" && cfg.rapat.judgeProviderId) {
+    rapatPick.providerId = cfg.rapat.judgeProviderId;
+  } else if (kind === "agent") {
+    rapatPick.providerId = rapatAgentCfg(idx).providerId;
+  }
+  renderRapatPicker();
+  const box = rp$("rapatPick");
+  if (box) box.classList.add("on");
+}
+function renderRapatPicker() {
+  if (!rapatPick) return;
+  const title = rp$("rapatPickTitle");
+  const list = rp$("rapatPickList");
+  if (!title || !list) return;
+  list.innerHTML = "";
+  const kindLabel = rapatPick.kind === "judge" ? "Juri" : rapatAgentName(rapatPick.idx);
+
+  if (rapatPick.stage === "provider") {
+    title.textContent = kindLabel + " · Pilih provider";
+    cfg.providers.forEach((p) => {
+      const b = el("button", "abtn");
+      b.type = "button";
+      b.innerHTML =
+        "<span>" +
+        esc(p.name) +
+        '</span><span class="pick-sub">' +
+        (p.chatModels.length ? p.chatModels.length + " model" : "belum ada model") +
+        "</span>";
+      b.addEventListener("click", () => {
+        rapatPick.providerId = p.id;
+        rapatPick.stage = "model";
+        renderRapatPicker();
+      });
+      list.appendChild(b);
+    });
+    return;
+  }
+
+  const prov = rapatFindProvider(rapatPick.providerId) || cfg.providers[0];
+  if (!prov) return;
+  title.textContent = kindLabel + " · " + prov.name + " · Pilih model";
+  const current =
+    rapatPick.kind === "judge" ? cfg.rapat.judgeModel : rapatAgentCfg(rapatPick.idx).model;
+  prov.chatModels.forEach((m) => {
+    const b = el("button", "abtn");
+    b.type = "button";
+    b.innerHTML =
+      "<span>" +
+      esc(m) +
+      '</span><span class="pick-sub">' +
+      (m === current ? "aktif" : "") +
+      "</span>";
+    b.addEventListener("click", () => {
+      if (rapatPick.kind === "judge") setRapatJudge(prov.id, m);
+      else saveRapatAgent(rapatPick.idx, { providerId: prov.id, model: m });
+      if (rapatPick.kind === "agent") renderRapatAgentBox();
+      closeRapatPicker();
+    });
+    list.appendChild(b);
+  });
+  if (!prov.chatModels.length) list.appendChild(el("div", "empty", "Belum ada model."));
 }
 
 /* ── Manajemen sesi rapat (drawer, sama seperti chat) ───── */
@@ -234,7 +325,33 @@ function showRapatSetup() {
     ta.style.height = "";
   }
   refreshRapatComposer();
+  refreshRapatSummary();
   updateRapatBar();
+}
+
+let rapatGreetPicked = false;
+function renderRapatGreeting(force) {
+  if (rapatGreetPicked && !force) return;
+  rapatGreetPicked = true;
+  renderGreetingInto(rp$("rapatGreet"), pickGreeting("rapat"));
+}
+function openRapatSetupSheet() {
+  const sh = rp$("rapatSetupSheet");
+  if (sh) sh.classList.add("on");
+  rp$("rapatSetup") && rp$("rapatSetup").classList.add("is-setup-sheet-open");
+}
+function closeRapatSetupSheet() {
+  const sh = rp$("rapatSetupSheet");
+  if (sh) sh.classList.remove("on");
+}
+function openManualSheet() {
+  refreshRapatSummary();
+  const sh = rp$("rapatManualSheet");
+  if (sh) sh.classList.add("on");
+}
+function closeManualSheet() {
+  const sh = rp$("rapatManualSheet");
+  if (sh) sh.classList.remove("on");
 }
 
 function switchRapat(id) {
@@ -948,6 +1065,9 @@ function renderRapatRun(rapat) {
   const ta = rp$("rapatMsg");
   if (ta && rapat.status !== "running") ta.value = "";
   refreshRapatComposer();
+  const live = rp$("rapatLiveBar");
+  if (live) live.hidden = rapat.status !== "running";
+  rp$("viewRapat").classList.toggle("is-running", rapat.status === "running");
   rp$("rapatRun").scrollTop = 0;
 }
 
@@ -959,6 +1079,9 @@ function updateRapatRunningUi() {
       if (n) n.disabled = disable;
     }
   );
+  const live = rp$("rapatLiveBar");
+  if (live) live.hidden = !disable;
+  rp$("viewRapat") && rp$("viewRapat").classList.toggle("is-running", disable);
   refreshRapatComposer();
 }
 
@@ -1427,12 +1550,26 @@ function refreshRapatSetup() {
   if (!root) return;
 
   rp$("rapatAgents").addEventListener("change", renderRapatAgentBox);
+  if (rp$("rapatRounds")) rp$("rapatRounds").addEventListener("change", refreshRapatSummary);
+  if (rp$("rapatManual")) rp$("rapatManual").addEventListener("input", refreshRapatSummary);
+  if (rp$("btnOpenRapatSetup"))
+    rp$("btnOpenRapatSetup").addEventListener("click", openRapatSetupSheet);
+  if (rp$("btnRapatSetupBack"))
+    rp$("btnRapatSetupBack").addEventListener("click", closeRapatSetupSheet);
+  if (rp$("btnRapatSetupDone"))
+    rp$("btnRapatSetupDone").addEventListener("click", closeRapatSetupSheet);
+  if (rp$("btnRapatJudgeRow"))
+    rp$("btnRapatJudgeRow").addEventListener("click", () => openRapatPicker("judge", 0));
+  if (rp$("btnRapatManualRow")) rp$("btnRapatManualRow").addEventListener("click", openManualSheet);
+  if (rp$("btnManualBack")) rp$("btnManualBack").addEventListener("click", closeManualSheet);
+  if (rp$("btnManualDone")) rp$("btnManualDone").addEventListener("click", closeManualSheet);
   rp$("rapatJudge").addEventListener("change", () => {
     if (!rp$("rapatJudge").value) return;
     const pick = JSON.parse(rp$("rapatJudge").value);
     cfg.rapat.judgeProviderId = pick[0];
     cfg.rapat.judgeModel = pick[1];
     saveCfg();
+    refreshRapatJudgeLabel();
     if (typeof renderDemoNotices === "function") renderDemoNotices();
   });
   rp$("btnRapatStart").addEventListener("click", startRapat);
@@ -1477,6 +1614,7 @@ function refreshRapatSetup() {
     }
   });
   refreshRapatSetup();
+  renderRapatGreeting();
   const last = rapats.find((x) => x.id === curRapatId);
   if (last) renderRapatRun(last);
   else showRapatSetup();
