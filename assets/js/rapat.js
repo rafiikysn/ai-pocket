@@ -764,6 +764,7 @@ async function callRapatModel(prov, model, messages, signal) {
   if (!prov.baseUrl) throw new Error("Base URL provider " + prov.name + " belum diatur");
   if (!prov.apiKey) throw new Error("API Key provider " + prov.name + " belum diatur");
   const url = endpoint(prov.baseUrl, "/chat/completions");
+  let retryMessages = null;
   for (let attempt = 0; ; attempt++) {
     if (signal && signal.aborted) throw abortErr();
     let res;
@@ -774,7 +775,11 @@ async function callRapatModel(prov, model, messages, signal) {
           "Content-Type": "application/json",
           Authorization: "Bearer " + prov.apiKey,
         },
-        body: JSON.stringify({ model: model, messages: messages, stream: false }),
+        body: JSON.stringify({
+          model: model,
+          messages: attempt > 0 && retryMessages ? retryMessages : messages,
+          stream: false,
+        }),
         signal: signal,
       });
     } catch (err) {
@@ -793,12 +798,29 @@ async function callRapatModel(prov, model, messages, signal) {
     if (content) return content;
     const finish =
       choice && choice.finish_reason ? " (finish_reason: " + choice.finish_reason + ")" : "";
+    const msg = choice && choice.message;
+    const toolCalled =
+      (msg && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) ||
+      (choice &&
+        (choice.finish_reason === "tool_calls" || choice.finish_reason === "function_call"));
     if (attempt === 0) {
-      log("rapat", model + " balas kosong" + finish + " — coba ulang", "warn");
+      if (toolCalled) {
+        retryMessages = chatMessagesNoTools(messages);
+        log(
+          "rapat",
+          model + " mencoba memanggil tool" + finish + " — coba ulang tanpa tool",
+          "warn"
+        );
+      } else {
+        log("rapat", model + " balas kosong" + finish + " — coba ulang", "warn");
+      }
       await rapatDelay(600, signal);
       continue;
     }
-    throw new Error("Balasan model kosong" + finish);
+    throw new Error(
+      (toolCalled ? "Model mencoba memanggil tool yang tidak didukung" : "Balasan model kosong") +
+        finish
+    );
   }
 }
 

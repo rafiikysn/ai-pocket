@@ -79,3 +79,86 @@ test("chat: balasan kosong terus-menerus error menyebut finish_reason dan input 
   assert.equal(app.$("#chatInput").value, "halo");
   app.w.close();
 });
+
+test("chat: model mencoba tool_calls → retry dengan instruksi tanpa tool, lalu sukses", async () => {
+  let calls = 0;
+  const bodies = [];
+  const app = await setup(async (_url, init) => {
+    calls++;
+    bodies.push(JSON.parse(init.body));
+    if (calls === 1) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{ id: "t1", type: "function", function: { name: "shell" } }],
+              },
+              finish_reason: "tool_calls",
+            },
+          ],
+        }),
+      };
+    }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [{ message: { role: "assistant", content: "Jawaban teks biasa" } }],
+      }),
+    };
+  });
+
+  app.setVal("#chatInput", "cari berita");
+  app.click("#btnSend");
+  await app.sleep(750);
+  assert.equal(calls, 2);
+  assert.equal(
+    bodies[0].messages.some((m) => m.role === "system"),
+    false
+  );
+  assert.equal(bodies[1].messages[0].role, "system");
+  assert.match(bodies[1].messages[0].content, /tidak punya tool/i);
+  assert.equal(bodies[1].messages.at(-1).content, "cari berita");
+  assert.equal(app.w.eval("curSession().messages.at(-1).content"), "Jawaban teks biasa");
+  app.w.close();
+});
+
+test("chat: tool_calls terus-menerus error menyebut tool dan input dikembalikan", async () => {
+  let calls = 0;
+  const app = await setup(async () => {
+    calls++;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [{ id: "t1", type: "function", function: { name: "shell" } }],
+            },
+            finish_reason: "tool_calls",
+          },
+        ],
+      }),
+    };
+  });
+
+  app.setVal("#chatInput", "jalankan perintah");
+  app.click("#btnSend");
+  await app.sleep(750);
+  assert.equal(calls, 2);
+  assert.match(
+    app.toastTxt(),
+    /Model mencoba memanggil tool yang tidak didukung \(finish_reason: tool_calls\)/
+  );
+  assert.equal(app.w.eval("curSession().messages.length"), 0);
+  assert.equal(app.$("#chatInput").value, "jalankan perintah");
+  app.w.close();
+});

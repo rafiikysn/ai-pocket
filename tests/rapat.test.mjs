@@ -825,6 +825,46 @@ test("rapat: balasan kosong terus-menerus error menyebut finish_reason", async (
   assert.equal(calls, 2);
 });
 
+test("rapat: model mencoba tool_calls → retry dengan instruksi tanpa tool, lalu sukses", async () => {
+  let calls = 0;
+  const bodies = [];
+  const a = boot({
+    fetch: async (_url, init) => {
+      calls++;
+      bodies.push(JSON.parse(init.body));
+      if (calls === 1) {
+        return jsonRes({
+          choices: [
+            {
+              message: {
+                role: "assistant",
+                content: null,
+                tool_calls: [{ id: "t1", type: "function", function: { name: "shell" } }],
+              },
+              finish_reason: "tool_calls",
+            },
+          ],
+        });
+      }
+      return jsonRes({
+        choices: [{ message: { role: "assistant", content: "Jawaban teks biasa" } }],
+      });
+    },
+  });
+  await a.sleep(25);
+  const out = await a.w.eval(
+    'callRapatModel({id:"p",name:"P",baseUrl:"https://contoh.id/v1",apiKey:"k"},"model-uji",[{role:"user",content:"hi"}],null)'
+  );
+  assert.equal(out, "Jawaban teks biasa");
+  assert.equal(calls, 2);
+  assert.equal(
+    bodies[0].messages.some((m) => m.role === "system"),
+    false
+  );
+  assert.equal(bodies[1].messages[0].role, "system");
+  assert.match(bodies[1].messages[0].content, /tidak punya tool/i);
+});
+
 test("rapat: composer memakai placeholder default Tulis pesan", async () => {
   const a = boot({ fetch: async () => jsonRes({}, 404) });
   await a.sleep(20);

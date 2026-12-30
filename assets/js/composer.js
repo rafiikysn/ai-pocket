@@ -15,6 +15,20 @@ function chatMessageText(msg) {
   return "";
 }
 
+const CHAT_NO_TOOLS_NOTE =
+  "Kamu tidak punya tool, fungsi, shell, atau akses file di percakapan ini. " +
+  "Jangan memanggil tool/fungsi atau menulis tag tool call; jawab langsung dalam teks biasa.";
+
+function chatMessagesNoTools(messages) {
+  const next = messages.map((m) => ({ ...m }));
+  if (next[0] && next[0].role === "system") {
+    next[0].content = String(next[0].content || "") + "\n\n" + CHAT_NO_TOOLS_NOTE;
+  } else {
+    next.unshift({ role: "system", content: CHAT_NO_TOOLS_NOTE });
+  }
+  return next;
+}
+
 async function sendChat() {
   const sess = curSession();
   const sid = sess.id;
@@ -69,6 +83,7 @@ async function sendChat() {
 
   try {
     let content = "";
+    let retryMessages = null;
     for (let attempt = 0; ; attempt++) {
       const res = await fetch(url, {
         method: "POST",
@@ -76,7 +91,10 @@ async function sendChat() {
           "Content-Type": "application/json",
           Authorization: "Bearer " + prov.apiKey,
         },
-        body: JSON.stringify({ model: prov.curChat, messages: messages }),
+        body: JSON.stringify({
+          model: prov.curChat,
+          messages: attempt > 0 && retryMessages ? retryMessages : messages,
+        }),
       });
 
       if (!res.ok) throw new Error(await readError(res));
@@ -100,13 +118,31 @@ async function sendChat() {
       if (em) throw new Error(em);
       const finish =
         choice && choice.finish_reason ? " (finish_reason: " + choice.finish_reason + ")" : "";
+      const msg = choice && choice.message;
+      const toolCalled =
+        (msg && Array.isArray(msg.tool_calls) && msg.tool_calls.length > 0) ||
+        (choice &&
+          (choice.finish_reason === "tool_calls" || choice.finish_reason === "function_call"));
       if (attempt === 0) {
-        log("chat", "← 200 · model balas kosong" + finish + " — coba ulang", "warn");
+        if (toolCalled) {
+          retryMessages = chatMessagesNoTools(messages);
+          log(
+            "chat",
+            "← 200 · model mencoba memanggil tool" + finish + " — coba ulang tanpa tool",
+            "warn"
+          );
+        } else {
+          log("chat", "← 200 · model balas kosong" + finish + " — coba ulang", "warn");
+        }
         await new Promise((resolve) => setTimeout(resolve, 600));
         continue;
       }
       throw new Error(
-        "Respons kosong dari model" + finish + ". Coba kirim ulang atau ganti model di Pengaturan."
+        (toolCalled
+          ? "Model mencoba memanggil tool yang tidak didukung"
+          : "Respons kosong dari model") +
+          finish +
+          ". Coba kirim ulang atau ganti model di Pengaturan."
       );
     }
 
