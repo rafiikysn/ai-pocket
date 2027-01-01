@@ -351,13 +351,23 @@ body.lb-open {
   padding: 16px;
   background: rgba(0, 0, 0, 0.9);
   backdrop-filter: blur(4px);
+  overflow: hidden;
 }
 .lightbox.on {
   display: flex;
 }
+/* Ukuran dikunci ke viewport (bukan % dari flex container) supaya gambar tinggi
+   tidak pernah melebar melewati layar lalu terpotong. */
 .lbimg {
-  max-width: 100%;
-  max-height: 100%;
+  display: block;
+  flex: 0 0 auto;
+  width: auto;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
   object-fit: contain;
   border-radius: 12px;
   background: #000;
