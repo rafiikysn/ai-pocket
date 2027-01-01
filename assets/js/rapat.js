@@ -545,6 +545,7 @@ async function tavilySearch(key, query, signal) {
     .slice(0, 5)
     .map((x) => ({
       kind: "web",
+      via: "Tavily",
       title: String(x.title || x.url).slice(0, 160),
       url: x.url,
       snippet: String(x.content || "")
@@ -572,6 +573,7 @@ async function serverSearch(query, signal) {
     .slice(0, 5)
     .map((x) => ({
       kind: "web",
+      via: "server",
       title: String(x.title || x.url).slice(0, 160),
       url: x.url,
       snippet: String(x.snippet || x.content || "")
@@ -585,14 +587,16 @@ function sourceKind(kind) {
   return kind === "web" ? "web" : kind === "user" ? "user" : "manual";
 }
 
-function sourceKindLabel(kind) {
-  return kind === "web" ? "web" : kind === "user" ? "dari kamu" : "manual";
+function sourceKindLabel(kind, via) {
+  if (kind === "web") return via ? "web · " + via : "web";
+  return kind === "user" ? "dari kamu" : "manual";
 }
 
 function numberSources(list) {
   return (list || []).map((s, i) => ({
     id: "S" + (i + 1),
     kind: sourceKind(s.kind),
+    via: typeof s.via === "string" ? s.via.slice(0, 20) : "",
     title: String(s.title || "Sumber").slice(0, 160),
     url: /^https?:\/\//i.test(String(s.url || "")) ? s.url : "",
     snippet: String(s.snippet || "").slice(0, 700),
@@ -947,10 +951,14 @@ function renderSourcesPanel(rapat) {
 
   const det = el("details", "srcbox");
   det.open = true;
+  const webVia = Array.from(
+    new Set(list.filter((s) => s.kind === "web" && s.via).map((s) => String(s.via)))
+  );
+  const viaTxt = webVia.length ? " · web: " + webVia.join(" + ") : "";
   const sum = el(
     "summary",
     null,
-    "Sumber (" + list.length + ") · dikutip: " + Math.min(used.size, list.length)
+    "Sumber (" + list.length + ") · dikutip: " + Math.min(used.size, list.length) + viaTxt
   );
   det.appendChild(sum);
   const hint = el(
@@ -965,7 +973,7 @@ function renderSourcesPanel(rapat) {
     top.appendChild(el("span", "srcid", "[" + s.id + "]"));
     const title = el("span", "srctitle", s.title);
     top.appendChild(title);
-    top.appendChild(el("span", "srckind", sourceKindLabel(s.kind)));
+    top.appendChild(el("span", "srckind", sourceKindLabel(s.kind, s.via)));
     item.appendChild(top);
     if (s.url) {
       const a = el("a", "srcurl", s.url);

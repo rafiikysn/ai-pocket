@@ -137,6 +137,8 @@ test("tavily: lanjutan rapat ikut cari web pakai pesan terbaru, sumber lama tida
   assert.deepEqual(afterSrc.slice(0, before.length), before);
   assert.equal(afterSrc.length, before.length + 1);
   assert.equal(afterSrc[afterSrc.length - 1].startsWith("S3:"), true);
+  assert.equal(d.querySelector("#rapatSources .srckind").textContent, "web · Tavily");
+  assert.match(d.querySelector("#rapatSources summary").textContent, /web: Tavily/);
   assert.ok(d.querySelector("#rapatSources"));
 });
 
