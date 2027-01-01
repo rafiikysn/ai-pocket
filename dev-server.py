@@ -213,7 +213,7 @@ def _has_strong_sources(cands):
     return strong >= 2
 
 
-def _pick_sources(cands, limit=5):
+def _pick_sources(cands, limit=8):
     """Utamakan sumber berbeda domain supaya klaim bisa saling diperiksa."""
     cands = sorted(cands, key=lambda x: x["_score"], reverse=True)
     picked, count, seen = [], {}, set()

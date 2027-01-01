@@ -183,7 +183,7 @@ test("rapat: cari sumber web → debat non-streaming → sitasi dicek → juri �
   const tav = reqs.filter((r) => r.url === "https://api.tavily.com/search");
   assert.equal(tav.length, 1);
   assert.equal(tav[0].auth, "Bearer tvly-lokal-uji");
-  assert.equal(tav[0].body.max_results, 5);
+  assert.equal(tav[0].body.max_results, 8);
   assert.equal(tav[0].body.search_depth, "basic");
   assert.match(tav[0].body.query, /Bentuk telur/);
   assert.match(tav[0].body.query, /telur ayam selalu oval/);

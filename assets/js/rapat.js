@@ -13,6 +13,7 @@ let rapatFollowQueued = false;
 let rapatFollowTimer = null;
 
 const rp$ = (id) => document.getElementById(id);
+const WEB_SOURCE_LIMIT = 8; // jumlah maksimal sumber web per pencarian (Tavily & server)
 
 function rapatAgentName(i) {
   return "Agent " + (RAPAT_LETTERS[i] || i + 1);
@@ -481,7 +482,7 @@ async function tavilyRequest(url, key, query, signal, timeoutMsg) {
       },
       body: JSON.stringify({
         query: String(query || "").slice(0, 380),
-        max_results: 5,
+        max_results: WEB_SOURCE_LIMIT,
         search_depth: "basic",
       }),
       signal: ctl.signal,
@@ -542,7 +543,7 @@ async function tavilySearch(key, query, signal) {
   const list = j && Array.isArray(j.results) ? j.results : [];
   return list
     .filter((x) => x && typeof x.url === "string" && /^https?:\/\//i.test(x.url))
-    .slice(0, 5)
+    .slice(0, WEB_SOURCE_LIMIT)
     .map((x) => ({
       kind: "web",
       via: "Tavily",
@@ -570,7 +571,7 @@ async function serverSearch(query, signal) {
   const list = j && Array.isArray(j.results) ? j.results : [];
   return list
     .filter((x) => x && typeof x.url === "string" && /^https?:\/\//i.test(x.url))
-    .slice(0, 5)
+    .slice(0, WEB_SOURCE_LIMIT)
     .map((x) => ({
       kind: "web",
       via: "server",
