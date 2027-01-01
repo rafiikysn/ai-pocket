@@ -57,6 +57,76 @@ const TEXT_EXT = [
 
 let pending = []; // [{kind:'image',name,url} | {kind:'text',name,text}]
 
+/* ════════════════════════════════════════════════════════════
+   LIGHTBOX GAMBAR
+   ════════════════════════════════════════════════════════════ */
+let lightboxEl = null;
+
+function ensureLightbox() {
+  if (lightboxEl) return lightboxEl;
+  const box = el("div", "lightbox");
+  box.id = "imgLightbox";
+  box.setAttribute("role", "dialog");
+  box.setAttribute("aria-modal", "true");
+  box.setAttribute("aria-label", "Lihat gambar");
+  const close = el("button", "lbclose", "×");
+  close.type = "button";
+  close.setAttribute("aria-label", "Tutup gambar");
+  close.addEventListener("click", closeImageLightbox);
+  const img = el("img", "lbimg");
+  img.alt = "";
+  box.appendChild(close);
+  box.appendChild(img);
+  box.addEventListener("click", (e) => {
+    if (e.target === box || e.target === img) closeImageLightbox();
+  });
+  document.body.appendChild(box);
+  lightboxEl = box;
+  return box;
+}
+
+function openImageLightbox(src, alt) {
+  if (!src) return;
+  const box = ensureLightbox();
+  const img = box.querySelector(".lbimg");
+  img.src = src;
+  img.alt = alt || "Gambar";
+  box.classList.add("on");
+  document.body.classList.add("lb-open");
+  const close = box.querySelector(".lbclose");
+  if (close && typeof close.focus === "function") close.focus();
+}
+
+function closeImageLightbox() {
+  if (!lightboxEl) return;
+  lightboxEl.classList.remove("on");
+  document.body.classList.remove("lb-open");
+  const img = lightboxEl.querySelector(".lbimg");
+  if (img) img.removeAttribute("src");
+}
+
+function bindImageZoom(im, src, alt) {
+  im.title = "Klik untuk perbesar";
+  im.tabIndex = 0;
+  im.setAttribute("role", "button");
+  im.setAttribute("aria-label", "Perbesar gambar " + (alt || ""));
+  const open = () => openImageLightbox(src, alt);
+  im.addEventListener("click", open);
+  im.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      open();
+    }
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && lightboxEl && lightboxEl.classList.contains("on")) {
+    e.preventDefault();
+    closeImageLightbox();
+  }
+});
+
 const readAsDataURL = (f) =>
   new Promise((res, rej) => {
     const r = new FileReader();
@@ -167,6 +237,7 @@ function renderAttbar() {
       const im = el("img");
       im.src = a.url;
       im.alt = a.name;
+      bindImageZoom(im, a.url, a.name);
       box.appendChild(im);
     } else {
       box.appendChild(el("span", "fname", a.name));
@@ -226,6 +297,7 @@ function addMessageEl(role, content, opts) {
         const im = el("img", "uimg");
         im.src = a.url;
         im.alt = a.name || "gambar";
+        bindImageZoom(im, a.url, a.name || "gambar");
         bubble.appendChild(im);
       } else {
         bubble.appendChild(el("div", "filechip", "File: " + a.name));
