@@ -1248,6 +1248,12 @@
 .pwrap button:hover {
   background: var(--surface-active);
 }
+#btnTavilyTest {
+  margin-top: 8px;
+  min-height: 42px;
+  padding: 9px 14px;
+  font-size: 14px;
+}
 .provrow {
   display: flex;
   align-items: center;

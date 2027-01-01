@@ -464,26 +464,80 @@ function scrollSafe(node) {
   } catch {}
 }
 
+async function tavilyRequest(url, key, query, signal, timeoutMsg) {
+  const ctl = new AbortController();
+  const onAbort = () => ctl.abort();
+  if (signal) {
+    if (signal.aborted) ctl.abort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+  }
+  const timer = setTimeout(() => ctl.abort(new Error(timeoutMsg || "Waktu habis")), 20000);
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: "Bearer " + key,
+      },
+      body: JSON.stringify({
+        query: String(query || "").slice(0, 380),
+        max_results: 5,
+        search_depth: "basic",
+      }),
+      signal: ctl.signal,
+    });
+    if (!res.ok) throw new Error(await readError(res));
+    try {
+      return await res.json();
+    } catch {
+      throw new Error("Balasan Tavily bukan JSON");
+    }
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener("abort", onAbort);
+  }
+}
+
+/* Bersihkan input key: buang spasi, prefix "Bearer ", dan tanda kutip yang ikut ter-paste. */
+function normalizeTavilyKey(raw) {
+  let k = String(raw || "").trim();
+  for (let i = 0; i < 3; i++) {
+    const before = k;
+    if (/^bearer\s+/i.test(k)) k = k.replace(/^bearer\s+/i, "").trim();
+    if (
+      k.length >= 2 &&
+      ((k[0] === '"' && k[k.length - 1] === '"') || (k[0] === "'" && k[k.length - 1] === "'"))
+    ) {
+      k = k.slice(1, -1).trim();
+    }
+    if (k === before) break;
+  }
+  return k;
+}
+
 async function tavilySearch(key, query, signal) {
-  const res = await fetch("https://api.tavily.com/search", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: "Bearer " + key,
-    },
-    body: JSON.stringify({
-      query: String(query || "").slice(0, 380),
-      max_results: 5,
-      search_depth: "basic",
-    }),
-    signal: signal,
-  });
-  if (!res.ok) throw new Error(await readError(res));
+  const k = normalizeTavilyKey(key);
+  if (!k) throw new Error("Tavily API Key kosong");
   let j;
   try {
-    j = await res.json();
-  } catch {
-    throw new Error("Balasan Tavily bukan JSON");
+    j = await tavilyRequest("https://api.tavily.com/search", k, query, signal, "Tavily timeout");
+  } catch (e) {
+    if (isAbort(e)) throw e;
+    const netErr =
+      e instanceof TypeError ||
+      /failed to fetch|networkerror|load failed/i.test(String(e && e.message));
+    if (!netErr) throw e;
+    // Akses langsung diblokir (CORS/adblock/DNS) → coba relay server sendiri.
+    let relayed;
+    try {
+      relayed = await tavilyRequest("/tavily/search", k, query, signal, "Relay Tavily timeout");
+    } catch (e2) {
+      if (isAbort(e2)) throw e2;
+      const msg2 = String(e2 && e2.message);
+      if (/\(404\)/.test(msg2)) throw e;
+      throw e2;
+    }
+    j = relayed;
   }
   const list = j && Array.isArray(j.results) ? j.results : [];
   return list
@@ -1238,13 +1292,23 @@ async function runRapatRounds(rapat, agents, judgeProv, judgeModel, startRound, 
 
   const run = async () => {
     try {
-      /* 1. Sumber web (hanya untuk rapat baru) */
+      /* 1. Sumber web (rapat baru & lanjutan) */
       if (opts && opts.wantWeb) {
-        const query = ((rapat.topic || "") + " " + rapat.question).trim();
-        const key = (cfg.rapat.tavilyKey || "").trim();
+        let query = ((rapat.topic || "") + " " + rapat.question).trim();
+        if (startRound > 1) {
+          const lastUser = (rapat.steps || [])
+            .slice()
+            .reverse()
+            .find((s) => s && s.role === "user" && String(s.text || "").trim());
+          if (lastUser) {
+            query = ((rapat.topic || "") + " " + String(lastUser.text).trim()).trim();
+          }
+        }
+        const key = normalizeTavilyKey(cfg.rapat.tavilyKey);
         let web = [];
         let via = "";
         let webErr = false;
+        let tavilyMsg = "";
         if (key) {
           statusEl.textContent = "Mencari sumber web (Tavily)…";
           try {
@@ -1252,9 +1316,8 @@ async function runRapatRounds(rapat, agents, judgeProv, judgeModel, startRound, 
             via = "Tavily";
           } catch (e) {
             if (isAbort(e)) throw e;
-            const msg = e && e.message ? e.message : String(e);
-            log("rapat", "Tavily gagal: " + msg + " — coba pencarian server", "warn");
-            toast("Tavily gagal — coba pencarian server.");
+            tavilyMsg = e && e.message ? e.message : String(e);
+            log("rapat", "Tavily gagal: " + tavilyMsg + " — coba pencarian server", "warn");
           }
         }
         if (!web.length) {
@@ -1270,9 +1333,18 @@ async function runRapatRounds(rapat, agents, judgeProv, judgeModel, startRound, 
             toast("Gagal cari sumber web — lanjut tanpa sumber web.");
           }
         }
+        if (tavilyMsg) {
+          toast(
+            "Tavily gagal: " +
+              tavilyMsg +
+              " — " +
+              (web.length ? "pakai pencarian server." : "pakai sumber manual.")
+          );
+        }
         if (web.length) {
           const existing = (rapat.sources || []).slice();
-          rapat.sources = numberSources(web.concat(existing));
+          const merged = startRound > 1 ? existing.concat(web) : web.concat(existing);
+          rapat.sources = numberSources(merged);
           renderSourcesPanel(rapat);
           saveRapats();
           log("rapat", via + ": " + web.length + " sumber web");
@@ -1446,7 +1518,9 @@ function startFollowupRapat(rapat, forcedRound) {
   const maxRound =
     (rapat.steps || []).reduce((m, s) => Math.max(m, Number(s.round) || 0), 0) || rapat.rounds || 1;
   const nextRound = Number(forcedRound) || maxRound + 1;
-  runRapatRounds(rapat, agents, judgeProv, judgeModel, nextRound, nextRound, {});
+  runRapatRounds(rapat, agents, judgeProv, judgeModel, nextRound, nextRound, {
+    wantWeb: cfg.rapat.webSearch !== false,
+  });
 }
 
 function sendRapatMessage() {

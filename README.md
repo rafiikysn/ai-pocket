@@ -43,7 +43,7 @@ On a public deployment, set `AIPOCKET_NO_RELOAD=1` to disable the dev auto-reloa
 
 |                             |                                                                                                                                  |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| 💬 **Multi-session chat**   | Local history, automatic titles, image and text file attachments                                                                 |
+| 💬 **Multi-session chat**   | Local history, automatic titles, image and text file attachments; tap an image to open it full-size                              |
 | 🧑‍⚖️ **Multi-agent meetings** | 2–5 agents (each with its own provider/model), 1–3 rounds, then a judge decides. You can jump in anytime                         |
 | 🔗 **Source citations**     | Manual, built-in web search (SearXNG + Wikipedia), or optional Tavily; numbered `[S#]`. Unknown citations are highlighted in red |
 | 🎨 **Image generation**     | Text-to-image and reference-based editing; PNG/JPEG/WebP. Disabled by default                                                    |
@@ -181,7 +181,10 @@ has limited quality and speed; the UI shows a notice in Chat, Rapat, and Image t
 Meetings can search for sources without an API key. The browser calls `/search?q=...`; `dev-server.py`
 queries a SearXNG JSON endpoint (default `https://searxng.world`), filters spam and low-relevance
 results, prefers distinct domains, and falls back to Wikipedia when needed. A Tavily key is optional:
-when set, Tavily is tried first and the built-in search is used if Tavily fails or returns nothing.
+when set, Tavily is tried first and the built-in search is used if Tavily fails or returns nothing;
+meeting follow-ups search the web again with the latest message. Use **Test Tavily key** in Settings to
+verify the key, and note the browser calls `api.tavily.com` directly first, falling back to the
+same-origin `/tavily/search` relay in `dev-server.py` if that request is blocked.
 Agents are instructed to check relevance, credibility, and corroboration across sources.
 
 | Environment variable        | Default                 | Purpose                          |

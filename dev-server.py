@@ -48,6 +48,11 @@ SEARCH_CACHE_TTL = int(os.environ.get("AIPOCKET_SEARCH_CACHE_TTL", "600"))
 SEARCH_CACHE_MAX = 64
 _SEARCH_CACHE = {}
 _SEARCH_LOCK = threading.Lock()
+# Relay opsional untuk Tavily (kalau browser/adblock memblokir api.tavily.com langsung).
+# Key tetap dikirim dari browser lewat header Authorization dan tidak pernah dicatat server.
+TAVILY_URL = os.environ.get("AIPOCKET_TAVILY_URL", "https://api.tavily.com/search")
+TAVILY_TIMEOUT = float(os.environ.get("AIPOCKET_TAVILY_TIMEOUT", "25"))
+TAVILY_MAX_BODY = 262144
 
 # Mode uji coba tanpa akun/key: endpoint publik OpenAI-compatible, dikunci ke satu model
 # di sisi server supaya frontend netral dan kuota/batas pemakaian bisa dijaga.
@@ -461,6 +466,68 @@ class Handler(SimpleHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         return path == DEMO_PREFIX or path.startswith(DEMO_PREFIX + "/")
 
+    def _is_tavily(self):
+        return self.path.split("?", 1)[0] == "/tavily/search"
+
+    def _tavily(self):
+        length = 0
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        if length <= 0 or length > TAVILY_MAX_BODY:
+            data = json.dumps(
+                {"error": {"message": "Body kosong atau terlalu besar", "type": "tavily_relay"}}
+            ).encode()
+            self.send_response(400)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        body = self.rfile.read(length)
+        auth = (self.headers.get("Authorization") or "").strip()
+        m = re.match(r"^bearer\s+(\S+)$", auth, re.I)
+        if not m:
+            data = json.dumps(
+                {"error": {"message": "Authorization: Bearer <key> wajib diisi", "type": "tavily_relay"}}
+            ).encode()
+            self.send_response(401)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        headers = {
+            "User-Agent": "AIPocketTavily/1.0",
+            "Accept": "application/json",
+            "Accept-Encoding": "identity",
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + m.group(1),
+        }
+        req = urllib.request.Request(TAVILY_URL, data=body, headers=headers, method="POST")
+        try:
+            with urllib.request.urlopen(req, timeout=TAVILY_TIMEOUT) as r:
+                data = r.read()
+                status = r.status
+                resp_ctype = r.headers.get("Content-Type") or "application/json"
+        except urllib.error.HTTPError as e:
+            data = e.read()
+            status = e.code
+            resp_ctype = (e.headers.get("Content-Type") if e.headers else None) or "application/json"
+        except Exception as e:
+            data = json.dumps(
+                {"error": {"message": "Relay Tavily gagal: %s" % e, "type": "tavily_relay"}}
+            ).encode()
+            status = 502
+            resp_ctype = "application/json"
+        self.send_response(status)
+        self.send_header("Content-Type", resp_ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+        sys.stderr.write("  tavily relay -> %s\n" % status)
+
     def _demo_json(self, status, obj, extra=None):
         data = json.dumps(obj, ensure_ascii=False).encode()
         self.send_response(status)
@@ -650,7 +717,7 @@ class Handler(SimpleHTTPRequestHandler):
         )
 
     def do_OPTIONS(self):
-        if self._is_demo() or self._is_proxy():
+        if self._is_demo() or self._is_proxy() or self._is_tavily():
             self.send_response(204)
             self.send_header("Content-Length", "0")
             self._proxy_cors()
@@ -659,6 +726,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_error(501, "Unsupported method (%r)" % self.command)
 
     def do_POST(self):
+        if self._is_tavily():
+            self._tavily()
+            return
         if self._is_demo():
             self._demo("POST")
             return

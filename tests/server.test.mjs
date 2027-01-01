@@ -37,6 +37,33 @@ function get(url, headers = {}) {
   });
 }
 
+function post(url, body, headers = {}) {
+  return new Promise((resolve, reject) => {
+    const payload = Buffer.from(body);
+    const req = http.request(
+      url,
+      {
+        method: "POST",
+        headers: { ...headers, "Content-Length": String(payload.length) },
+      },
+      (res) => {
+        const chunks = [];
+        res.on("data", (c) => chunks.push(c));
+        res.on("end", () =>
+          resolve({
+            status: res.statusCode,
+            headers: res.headers,
+            body: Buffer.concat(chunks),
+          })
+        );
+      }
+    );
+    req.on("error", reject);
+    req.setTimeout(3000, () => req.destroy(new Error("timeout")));
+    req.end(payload);
+  });
+}
+
 async function waitReady(base, proc) {
   for (let i = 0; i < 100; i++) {
     if (proc.exitCode !== null) throw new Error("server exited early");
@@ -85,5 +112,62 @@ test("server: HTML gzip, aset ber-versi di-cache immutable, tanpa auto-reload", 
     assert.ok(plain.body.length > 50_000);
   } finally {
     proc.kill();
+  }
+});
+
+test("server: relay /tavily/search meneruskan Authorization & body, 401 tanpa key", async () => {
+  const upstreamHits = [];
+  const upstream = http.createServer((req, res) => {
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      upstreamHits.push({
+        url: req.url,
+        auth: req.headers.authorization,
+        body: Buffer.concat(chunks).toString(),
+      });
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(
+        JSON.stringify({ results: [{ title: "T", url: "https://contoh.id/a", content: "isi" }] })
+      );
+    });
+  });
+  await new Promise((r) => upstream.listen(0, "127.0.0.1", r));
+  const upPort = upstream.address().port;
+  const port = await freePort();
+  const proc = spawn("python3", ["dev-server.py", String(port)], {
+    cwd: ROOT,
+    env: {
+      ...process.env,
+      AIPOCKET_HOST: "127.0.0.1",
+      AIPOCKET_NO_RELOAD: "1",
+      AIPOCKET_TAVILY_URL: `http://127.0.0.1:${upPort}/search`,
+    },
+    stdio: "ignore",
+  });
+  const base = `http://127.0.0.1:${port}`;
+  try {
+    await waitReady(base, proc);
+
+    const ok = await post(
+      base + "/tavily/search",
+      JSON.stringify({ query: "halo", max_results: 5 }),
+      { Authorization: "Bearer tvly-relay-test", "Content-Type": "application/json" }
+    );
+    assert.equal(ok.status, 200);
+    assert.equal(JSON.parse(ok.body.toString()).results[0].url, "https://contoh.id/a");
+    assert.equal(upstreamHits.length, 1);
+    assert.equal(upstreamHits[0].auth, "Bearer tvly-relay-test");
+    assert.equal(JSON.parse(upstreamHits[0].body).query, "halo");
+    assert.match(upstreamHits[0].url, /\/search$/);
+
+    const noAuth = await post(base + "/tavily/search", JSON.stringify({ query: "x" }), {
+      "Content-Type": "application/json",
+    });
+    assert.equal(noAuth.status, 401);
+    assert.equal(upstreamHits.length, 1);
+  } finally {
+    proc.kill();
+    upstream.close();
   }
 });

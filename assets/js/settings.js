@@ -258,6 +258,31 @@ $("#btnTavilyEye").addEventListener("click", () => {
   inp.type = inp.type === "password" ? "text" : "password";
 });
 
+$("#btnTavilyTest").addEventListener("click", async () => {
+  const btn = $("#btnTavilyTest");
+  if (btn.disabled) return;
+  const key = normalizeTavilyKey($("#setTavily").value);
+  if (!key) {
+    toast("Isi Tavily API Key dulu.");
+    return;
+  }
+  btn.disabled = true;
+  const label = btn.textContent;
+  btn.textContent = "Menguji…";
+  try {
+    const hasil = await tavilySearch(key, "AI Pocket connection test", null);
+    log("cfg", "Tes Tavily OK: " + hasil.length + " hasil");
+    toast("Tavily OK — " + hasil.length + " hasil.", "ok");
+  } catch (e) {
+    const msg = e && e.message ? e.message : String(e);
+    log("cfg", "Tes Tavily gagal: " + msg, "warn");
+    toast("Tavily gagal: " + msg);
+  } finally {
+    btn.disabled = false;
+    btn.textContent = label;
+  }
+});
+
 $("#btnEye").addEventListener("click", () => {
   const inp = $("#setKey");
   inp.type = inp.type === "password" ? "text" : "password";
@@ -324,7 +349,7 @@ $("#btnSave").addEventListener("click", () => {
   cfg.imgEditMode = $("#setImgMode").value || "auto";
   cfg.rapat.agentCount = Number($("#setRapatAgents").value) || 3;
   cfg.rapat.rounds = Number($("#setRapatRounds").value) || 2;
-  cfg.rapat.tavilyKey = $("#setTavily").value.trim();
+  cfg.rapat.tavilyKey = normalizeTavilyKey($("#setTavily").value);
   saveCfg();
   refreshModelSelects();
   if (typeof refreshRapatSetup === "function") refreshRapatSetup();
